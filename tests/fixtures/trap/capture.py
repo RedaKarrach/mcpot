@@ -120,8 +120,12 @@ async def scripted_client(url: str) -> None:
                 await client.call_tool(name, args)
 
 
-def main() -> None:
-    data = Path(tempfile.mkdtemp(prefix="mcpot-capture-"))
+def play(data: Path) -> None:
+    """Run the trap on ``data`` in this process and play every visitor against it.
+
+    The trap keys its honeytokens with ``SECRET``; commands that read them back
+    later need it in ``MCPOT_TRAP_SECRET``. docs/build.py uses this too.
+    """
     config = TrapConfig(data_dir=data, persona="devops", jsonl=False)
     clock = SimulatedClock()
     with serve_asgi(create_app(config, SECRET, clock=clock)) as url:
@@ -187,6 +191,10 @@ def main() -> None:
         oversized = httpx2.Client(timeout=10, headers={"user-agent": "python-httpx/0.28"})
         oversized.post(url, content=b"{" + b" " * (config.max_body_bytes + 1024) + b"}")
 
+
+def main() -> None:
+    data = Path(tempfile.mkdtemp(prefix="mcpot-capture-"))
+    play(data)
     result = CliRunner().invoke(cli, ["trap", "export", "-o", str(OUT), "--data-dir", str(data)])
     print(result.output.strip())
     if result.exit_code:

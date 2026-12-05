@@ -1,9 +1,15 @@
+<p align="center"><img src="https://raw.githubusercontent.com/RedaKarrach/mcpot/main/docs/assets/logo-wordmark.svg" width="860" alt="mcpot"></p>
+
 # mcpot
 
 [![CI](https://github.com/RedaKarrach/mcpot/actions/workflows/ci.yml/badge.svg)](https://github.com/RedaKarrach/mcpot/actions/workflows/ci.yml)
 
 An MCP honeypot whose catches become detection rules, and an auditor that
 runs those rules against your MCP servers and client configs.
+
+Eight questions, one command each, real output, and a lab that runs the
+audit's rules on a tool description you paste:
+**https://redakarrach.github.io/mcpot/**
 
 ## The loop
 
@@ -31,8 +37,7 @@ reviews it and gives it a MITRE mapping, and from then on the audit checks
 your own servers and client configs for the same pattern. One rule engine
 serves both sides, so a rule behaves the same in the trap and in the audit.
 
-<!-- Demo GIF: a scan catching the poisoned fixture, then one trip around the loop. Save as docs/evidence/demo.gif. -->
-_Demo GIF to come._
+![mcpot in a terminal: a scan flags a poisoned tool description, the trap labels its visitors, an unknown kubectl payload becomes a candidate rule, a person promotes it, and the config audit now flags the same command](https://raw.githubusercontent.com/RedaKarrach/mcpot/main/docs/assets/demo.gif)
 
 ## Quick start
 

@@ -7,6 +7,14 @@ change the rule format or the command line.
 
 ## [Unreleased]
 
+### Added
+
+- A project site, https://redakarrach.github.io/mcpot/: eight questions, one
+  command each, with real output, and a lab that runs the description rules on
+  text you paste, in the browser.
+- A logo, a wordmark and a demo GIF. `docs/build.py` rebuilds the site's data
+  and the GIF from real runs against the test fixtures.
+
 ## [0.1.0] - 2026-12-05
 
 First release.

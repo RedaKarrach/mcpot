@@ -59,6 +59,8 @@ dev = [
   "ruff>=0.6",
   "types-PyYAML",
 ]
+# Only for rebuilding the project site and the demo GIF (docs/build.py).
+docs = ["pillow>=11"]
 
 [project.scripts]
 mcpot = "mcpot.cli:app"
@@ -93,7 +95,7 @@ include = [
   "/SECURITY.md",
   "/LICENSE",
 ]
-exclude = ["rules/candidates/*.yaml", "rules/candidates/*.yml"]
+exclude = ["rules/candidates/*.yaml", "rules/candidates/*.yml", "/docs/assets"]
 
 [tool.ruff]
 line-length = 100

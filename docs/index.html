@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mcpot</title>
+<meta name="description" content="What does an MCP server tell your AI agent that it does not tell you, and who calls an MCP server nobody advertised? mcpot audits the first and traps the second, and turns what the trap catches into rules for the audit.">
+<meta property="og:title" content="mcpot">
+<meta property="og:description" content="An MCP honeypot whose catches become detection rules, and an auditor that runs them. Eight questions, eight commands, real output.">
+<meta property="og:url" content="https://redakarrach.github.io/mcpot/">
+<meta property="og:image" content="https://redakarrach.github.io/mcpot/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #07050c; --acc: #b48cff; --acc-line: #4a3580; --honey: #ffc857; --text: #e6e1d8; --green: #5ff28a; --red: #ff6b6b; --cli-dim: #a99cc4; --sel: #170f29; --panel: #0e0918; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0px, rgba(0,0,0,.18) 1px, transparent 1px, transparent 3px); opacity: .5; }
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 49; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+  a { color: var(--honey); }
+  pre, .pre { font-family: inherit; margin: 0; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; min-width: 0; }
+
+  .status { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--acc); color: #12081f; font-weight: 600; font-size: 12.5px; padding: 4px 0; }
+  .status .wrap { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .status .keys { margin-left: auto; font-weight: 400; }
+  .status .keys b { font-weight: 600; }
+  @media (max-width: 640px) { .status .keys { display: none; } }
+
+  .banner { padding: 58px 0 10px; }
+  .mast { display: flex; align-items: center; gap: clamp(10px, 2.4vw, 22px); }
+  .mast img { width: clamp(52px, 11vw, 96px); height: auto; flex: 0 0 auto; filter: drop-shadow(0 0 10px rgba(180,140,255,.25)); }
+  .mast pre { color: var(--acc); font-size: clamp(7px, 2.3vw, 17px); line-height: 1.15; text-shadow: 0 0 8px rgba(180,140,255,.4); white-space: pre; overflow: hidden; }
+  .tag { margin: 14px 0 0; }
+  .tag b { color: var(--acc); font-weight: 600; }
+  .intro { margin: 22px 0 10px; }
+  .intro .k { color: var(--honey); font-weight: 600; }
+
+  .step { margin-top: 30px; padding-top: 18px; border-top: 1px dashed #2a1f45; }
+  .q { color: var(--acc); font-weight: 600; font-size: 16px; margin: 0 0 10px; }
+  .q small { color: var(--honey); font-weight: 600; font-size: 12px; display: block; margin-bottom: 4px; letter-spacing: .08em; }
+  .prompt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; cursor: pointer; padding: 6px 8px; margin-left: -8px; border-radius: 3px; }
+  .prompt:hover, .prompt:focus { background: var(--sel); outline: none; }
+  .ps1 { color: var(--green); flex: 0 0 auto; }
+  .cmd { color: var(--text); min-width: 0; word-break: break-all; }
+  .cmd.ghost { color: var(--acc); }
+  .hint { color: var(--honey); font-size: 12px; }
+  .cur::after { content: "\2588"; color: var(--acc); animation: blink 1s steps(1) infinite; margin-left: 1px; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .out { margin: 6px 0 0; color: var(--text); white-space: pre; overflow-x: auto; padding-bottom: 4px; }
+  .out .c { color: var(--cli-dim); }
+  .out .wrap-text { white-space: pre-wrap; word-break: break-word; }
+  .out, .lab textarea { scrollbar-width: thin; scrollbar-color: var(--acc-line) transparent; }
+  .out::-webkit-scrollbar { height: 8px; }
+  .out::-webkit-scrollbar-thumb { background: var(--acc-line); border-radius: 4px; }
+  .out::-webkit-scrollbar-track { background: transparent; }
+  .out .w { font-weight: 600; }
+  .out .ps1 { color: var(--green); }
+  .say { margin: 12px 0 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--acc); max-width: 78ch; }
+  .say code { color: var(--honey); font-family: inherit; }
+  .say b { color: var(--acc); font-weight: 600; }
+
+  .menu { margin: 14px 0 0; }
+  .menu .lbl { color: var(--honey); margin-right: 6px; }
+  .menu button { font-family: inherit; font-size: 13.5px; background: transparent; color: var(--text); border: 1px solid var(--acc-line); border-radius: 3px; padding: 4px 10px; margin: 4px 6px 0 0; cursor: pointer; max-width: 100%; white-space: normal; word-break: break-word; text-align: left; }
+  .menu button:hover, .menu button.on { background: var(--sel); border-color: var(--acc); }
+  .menu button b { color: var(--honey); font-weight: 600; }
+  .extra { margin-top: 10px; }
+
+  .next { display: block; margin: 22px 0 0; padding: 12px 10px; text-align: center; color: var(--acc); border: 1px solid var(--acc-line); border-radius: 4px; cursor: pointer; text-decoration: none; font-weight: 600; letter-spacing: .04em; }
+  .next:hover { background: var(--sel); border-color: var(--acc); }
+  .next .arrow { display: block; font-size: 26px; line-height: 1; margin-bottom: 4px; animation: bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(5px); } }
+  .hidden { display: none; }
+
+  .lab { margin-top: 6px; padding: 12px 14px 14px; background: var(--panel); border: 1px solid var(--acc-line); border-radius: 4px; }
+  .lab-h { color: var(--honey); margin: 12px 0 6px; font-weight: 600; }
+  .lab-h:first-child { margin-top: 0; }
+  .lab-presets button { font-family: inherit; font-size: 13px; background: transparent; color: var(--text); border: 1px solid var(--acc-line); border-radius: 3px; padding: 3px 9px; margin: 0 6px 6px 0; cursor: pointer; }
+  .lab-presets button:hover, .lab-presets button.on { border-color: var(--acc); background: var(--sel); color: var(--acc); }
+  .lab textarea { width: 100%; resize: vertical; min-height: 96px; background: var(--bg); color: var(--text); border: 1px solid var(--acc-line); border-radius: 3px; padding: 8px 10px; font: inherit; line-height: 1.5; }
+  .lab textarea:focus { outline: none; border-color: var(--acc); }
+  .lab-out { margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .lab-text { white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .lab-title { color: var(--acc); }
+  .lab-at { color: var(--honey); }
+  .lab-map { color: var(--acc); }
+  .lab-note { margin: 12px 0 0; }
+  .lab-note b { color: var(--acc); font-weight: 600; }
+  mark { background: color-mix(in srgb, var(--sev) 22%, transparent); color: var(--text); border-bottom: 2px solid var(--sev); border-radius: 2px; padding: 0 1px; }
+  .inv { color: var(--honey); background: rgba(255,200,87,.12); border: 1px dashed rgba(255,200,87,.6); border-radius: 3px; padding: 0 3px; margin: 0 1px; font-size: 12.5px; }
+
+  .fin { padding: 40px 0 70px; }
+  .fin h3 { color: var(--honey); font-size: 14px; margin: 22px 0 6px; }
+  .fin ul { margin: 0; padding-left: 18px; }
+  .fin li { margin: 3px 0; max-width: 82ch; }
+  .fin .out { white-space: pre-wrap; word-break: break-word; }
+  .fin .note { color: var(--acc); }
+  .fin code { color: var(--honey); font-family: inherit; }
+  .links { margin-top: 22px; }
+  @media (prefers-reduced-motion: reduce) { .cur::after, .next .arrow { animation: none; } html { scroll-behavior: auto; } body::before { display: none; } }
+</style>
+</head>
+<body>
+<div class="status"><div class="wrap"><span>MCPOT</span><span id="prog">[----------] Q0/8</span><span class="keys"><b>enter</b> run &nbsp; <b>&#8595;</b> next &nbsp; <b>1-9</b> choose &nbsp; <b>r</b> restart</span></div></div>
+<div class="wrap">
+  <div class="banner" id="top">
+    <div class="mast"><img src="assets/logo.svg" alt="mcpot logo: a plug dipped into a honey pot">
+<pre aria-label="mcpot"> __  __  ____ ____   ___ _____
+|  \/  |/ ___|  _ \ / _ \_   _|
+| |\/| | |   | |_) | | | || |
+| |  | | |___|  __/| |_| || |
+|_|  |_|\____|_|    \___/ |_|</pre></div>
+    <p class="tag"><b>an MCP honeypot whose catches become detection rules, and an auditor that runs them</b> &middot; MIT &middot; <a href="https://github.com/RedaKarrach/mcpot">github.com/RedaKarrach/mcpot</a></p>
+    <p class="intro"><span class="k">What this is for.</span> An AI agent that uses MCP believes what each server says about its tools. That text is written for the model, not for you: your client shows you a line of it, the model reads all of it, orders included. And agents now go out on their own and call MCP servers run by strangers.<br><br>mcpot works both sides. The <span class="k">audit</span> reads what a server tells the model and what your client configs give it, and flags what should not be there. It lists tools and never calls one. The <span class="k">trap</span> is a fake MCP server worth attacking: it labels who comes, maps what they send to MITRE ATLAS and ATT&amp;CK, and turns payloads no rule knows into candidate rules. A person reviews each one, and the reviewed rules go back into the audit.<br><br>Eight questions, one command each. Run it, read what it prints, take the arrow down. Every output on this page is what mcpot <span id="ver">0.1.0</span> printed on a real run against its test fixtures. The trap's eight visitors are scripted, and every name, key and address is made up.<br><br><span class="k">Press enter, or tap the command line, to run the first one.</span></p>
+  </div>
+  <div id="steps"></div>
+  <div class="fin hidden" id="fin">
+    <div class="step">
+      <p class="q"><small>THE END</small>Run it yourself.</p>
+      <pre class="out"><span class="ps1">$</span> pip install mcpot
+<span class="note">  or from source: pip install git+https://github.com/RedaKarrach/mcpot</span>
+<span class="ps1">$</span> mcpot audit server --stdio "your-server --its-flags"
+<span class="note">  check a server before your agent trusts it</span>
+<span class="ps1">$</span> mcpot audit config
+<span class="note">  your client configs and this folder</span>
+<span class="ps1">$</span> mcpot lock --stdio "your-server --its-flags"
+<span class="note">  then add --lock mcpot.lock to every later scan of it</span>
+<span class="ps1">$</span> mcpot trap serve
+<span class="note">  deploy/ runs it hardened, behind Caddy</span></pre>
+      <h3>Try the audit on a description of your own</h3>
+      <div id="fin-lab"><a href="#" id="open-lab">open the lab here</a></div>
+      <h3>What it cannot do</h3>
+      <ul>
+        <li>The audit reads what a server says, not what its code does. A tool can do something other than what it describes, and its output is never seen, because no tool is called.</li>
+        <li>The text rules are regexes. A smoothly paraphrased instruction can pass them; a lockfile still catches the change from what you reviewed.</li>
+        <li>The trap shows what reaches one fake server, not what is happening across the internet. A class is evidence with a confidence, not proof.</li>
+      </ul>
+      <h3>Ground rules</h3>
+      <ul>
+        <li>Scan only servers you own or are authorized to test. <code>--stdio</code> runs the command you give it.</li>
+        <li>The trap only records what visitors send it. It never scans, contacts or follows anyone, and nothing a visitor sends is run.</li>
+        <li>Canaries only ask an agent to identify itself. Honeytokens are fake, unique per visitor, and work nowhere.</li>
+      </ul>
+      <h3>Stack</h3>
+      <p>Python 3.11+ &middot; the MCP Python SDK &middot; FastAPI &middot; Typer &middot; Rich &middot; SQLite &middot; one rule engine for the trap and the audit</p>
+      <p class="links"><a href="https://github.com/RedaKarrach/mcpot">source</a> &middot; <a href="https://github.com/RedaKarrach/mcpot#readme">README</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/RULES.md">rules</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/CLASSIFIER.md">classifier</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/THREAT-MODEL.md">threat model</a> &middot; <a href="#top" id="restart">[r] restart</a> &middot; built by <a href="https://github.com/RedaKarrach">Mohamed Reda Karrach</a>. every key, address, file and name here is made up.</p>
+    </div>
+  </div>
+</div>
+<script src="site-data.js"></script>
+<script src="lab-data.js"></script>
+<script src="lab.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

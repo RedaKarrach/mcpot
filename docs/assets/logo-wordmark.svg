@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 230" width="1000" height="230" role="img" aria-label="mcpot">
+  <defs>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="inside"><path d="M66 122 C42 152 48 206 94 218 C116 224 140 224 162 218 C208 206 214 152 190 122 Z"/></clipPath>
+  </defs>
+  <rect width="1000" height="230" rx="36" fill="#07050c"/>
+
+  <!-- mark: a plug dipped into a honey pot -->
+  <g transform="translate(28,14) scale(0.76)">
+    <g clip-path="url(#inside)">
+      <path d="M30 168 C64 158 92 178 128 168 C164 158 192 178 226 168 V240 H30 Z" fill="#ffc857" opacity=".2"/>
+      <path d="M30 168 C64 158 92 178 128 168 C164 158 192 178 226 168" fill="none" stroke="#ffc857" stroke-width="6" stroke-linecap="round" filter="url(#glow)"/>
+    </g>
+    <!-- the plug, dipped into the pot like a honey spoon; its cord runs back out -->
+    <g transform="translate(0,14) rotate(28 150 70)" stroke="#b48cff" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+      <path d="M150 50 V40 C150 26 164 18 180 20 C194 22 204 16 210 6" fill="none" stroke-width="6"/>
+      <rect x="128" y="50" width="44" height="28" rx="8" fill="#140d22" stroke-width="8"/>
+      <path d="M140 78 V104 M160 78 V104" fill="none" stroke-width="8"/>
+    </g>
+    <!-- the pot -->
+    <path d="M66 122 C42 152 48 206 94 218 C116 224 140 224 162 218 C208 206 214 152 190 122" fill="none" stroke="#b48cff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+    <rect x="50" y="102" width="156" height="20" rx="9" fill="#140d22" stroke="#b48cff" stroke-width="8" filter="url(#glow)"/>
+    <!-- honey running over the rim -->
+    <g stroke="#ffc857" stroke-linecap="round" filter="url(#glow)">
+      <path d="M82 126 V146" stroke-width="8"/>
+      <path d="M100 126 V134" stroke-width="7"/>
+    </g>
+  </g>
+
+  <text x="252" y="150" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace" font-weight="700" font-size="124" fill="#b48cff" filter="url(#glow)">mcpot</text>
+
+  <!-- motif: one catch (honey) turning into rules (violet) -->
+  <path d="M256 192 H952" fill="none" stroke="#3a2a5e" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="256" cy="192" r="7" fill="#ffc857" filter="url(#glow)"/>
+  <g fill="#b48cff" filter="url(#glow)">
+    <circle cx="430" cy="192" r="7"/>
+    <circle cx="610" cy="192" r="7"/>
+    <circle cx="790" cy="192" r="7"/>
+    <circle cx="952" cy="192" r="7"/>
+  </g>
+</svg>
