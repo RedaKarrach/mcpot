@@ -376,6 +376,7 @@ def captured() -> dict[str, Any]:
         ("Mozilla/5.0 zgrab/0.x", "scanner"),
         ("template-scanner/3.4", "scanner"),
         ("fixture-agent/1.0", "ai_agent"),
+        ("ops-sync/0.4.1", "mcp_client"),
         ("fixture-browser-agent/0.3", "ai_agent"),
         (CHROME, "human"),
         ("curl/8.5.0", "unknown"),

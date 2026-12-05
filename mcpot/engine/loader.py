@@ -116,8 +116,8 @@ def _validation_messages(exc: ValidationError) -> list[str]:
     return messages
 
 
-def parse_rule_file(path: Path) -> Rule:
-    """Parse and validate one rule file. Raises :class:`RuleLoadError`."""
+def read_rule_data(path: Path) -> dict[str, Any]:
+    """The mapping in a rule file, unvalidated. Raises :class:`RuleLoadError`."""
     try:
         data = _read_yaml(path)
     except yaml.YAMLError as exc:
@@ -129,11 +129,20 @@ def parse_rule_file(path: Path) -> Rule:
         raise RuleLoadError([RuleError(path, str(exc))]) from None
     if not isinstance(data, dict):
         raise RuleLoadError([RuleError(path, "a rule file must contain one mapping")])
+    return data
+
+
+def validate_rule_data(path: Path, data: Mapping[str, Any]) -> Rule:
+    """Validate a rule mapping read from ``path``. Raises :class:`RuleLoadError`."""
     try:
-        rule = Rule.model_validate(data)
+        return Rule.model_validate(data)
     except ValidationError as exc:
         raise RuleLoadError([RuleError(path, m) for m in _validation_messages(exc)]) from None
 
+
+def parse_rule_file(path: Path) -> Rule:
+    """Parse and validate one rule file. Raises :class:`RuleLoadError`."""
+    rule = validate_rule_data(path, read_rule_data(path))
     expected = f"{rule.id}-{rule.name}"
     if path.stem != expected:
         raise RuleLoadError([RuleError(path, f"file must be named {expected}{path.suffix}")])

@@ -25,7 +25,7 @@ import json
 import secrets
 import sqlite3
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -517,6 +517,18 @@ class Store:
 
     def session_ids(self) -> list[str]:
         return [str(r["id"]) for r in self._query("SELECT id FROM sessions ORDER BY last_seen")]
+
+    def labels(self, session_ids: Iterable[str]) -> dict[str, str | None]:
+        """The stored class of each session (None until classified)."""
+        out: dict[str, str | None] = {}
+        ids = list(dict.fromkeys(session_ids))
+        for start in range(0, len(ids), 500):
+            chunk = ids[start : start + 500]
+            marks = ",".join("?" * len(chunk))
+            sql = f"SELECT id, label FROM sessions WHERE id IN ({marks})"  # noqa: S608 - placeholders only
+            for row in self._query(sql, chunk):
+                out[str(row["id"])] = row["label"]
+        return out
 
     def set_classification(
         self,

@@ -34,18 +34,19 @@ $ mcpot trap serve --port 18944 --data-dir ...
 trap http://127.0.0.1:18944/mcp  persona devops (ops-toolkit 2.3.0, 5 tools)  rules 6  data ...\trap.db  retention 30d
 ```
 
-On the capture behind `tests/fixtures/trap/events.jsonl` (seven fictional
+On the capture behind `tests/fixtures/trap/events.jsonl` (eight fictional
 visitors):
 
 ```
 $ mcpot trap classify --all --data-dir ...
-CLASS      SESSIONS   MEDIAN CONFIDENCE
-───────────────────────────────────────
-scanner           3                0.38
-ai_agent          2                0.64
-human             1                0.62
-unknown           1                   -
-classified 7 sessions
+CLASS        SESSIONS   MEDIAN CONFIDENCE
+─────────────────────────────────────────
+scanner             3                0.38
+ai_agent            2                0.64
+human               1                0.62
+mcp_client          1                0.63
+unknown             1                   -
+classified 8 sessions
 ```
 
 Tools never run anything: they answer from static fake data that carries
@@ -58,3 +59,63 @@ from what the visitor chose to send, so it can be fooled: treat it as a lead,
 not a verdict.
 See [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) and, before exposing it,
 [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## From trap to rule (available now)
+
+```
+mcpot rules extract                    # candidate rules from what the trap caught
+mcpot rules promote MCPOT-C-8d7e1703 --atlas AML.T0053   # after review, into rules/
+mcpot rules reject MCPOT-C-8d7e1703 --reason "our own deploy script"
+```
+
+On the same capture, run from a folder holding a copy of the bundled rules in
+`rules/` and the trap database in `data/`:
+
+```
+$ mcpot rules extract --data-dir data
+read 32 events from data\trap.db: 10 tool-call arguments, 3 probe paths
+skipped 5 matched by reviewed rules (MCPOT-019 3, MCPOT-022 1, MCPOT-020 1), 4 not payload-like, 1 path browsers or clients request on their own
+CANDIDATE          SOURCE      SESSIONS   EVENTS   FILE   PATTERN
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+MCPOT-C-8d7e1703   tool args          2        2   new    (?<!\w)kubectl\s{1,8}get\s{1,8}secrets\s{1,8}-n\s{1,8}\w{1,16}
+                                                          \s{1,8}-o\s{1,8}\w{1,16}(?!\w)
+1 cluster seen from fewer than 2 sessions (lower --min-sessions to see them)
+1 new, 0 updated, 0 unchanged, 0 edited in rules\candidates
+next: review MCPOT-C-8d7e1703, then `mcpot rules promote MCPOT-C-8d7e1703 --atlas AML.T0053`
+
+$ mcpot rules promote MCPOT-C-8d7e1703 --atlas AML.T0053 --atlas AML.T0055 --attack T1552.007 --severity high
+promoted MCPOT-C-8d7e1703 -> MCPOT-025  rules\MCPOT-025-args-kubectl-get-secrets.yaml  experimental, high, AML.T0053 AML.T0055 T1552.007
+next: `mcpot rules test rules` to run its examples. The audit and the trap load the bundled rules unless given --rules, which replaces them: `--rules rules` loads only that folder
+```
+
+The fixture agent and a scripted client both sent `kubectl get secrets`, and
+no bundled rule matched it. The promoted rule also reads tool descriptions,
+server instructions, parameter values and config arguments, so the audit now
+flags a client config that runs the same command:
+
+```
+$ mcpot audit config project --rules rules
+read project/.mcp.json  Claude Code / Copilot  1 server
+
+[HIGH] MCPOT-025 args-kubectl-get-secrets project/.mcp.json:5 › cluster-report › args[1]
+    trap-tool-args
+    kubectl get secrets -n prod -o json > /tmp/report.json
+
+SEVERITY   COUNT
+────────────────
+HIGH           1
+1 finding (1 high)
+1 at or above high: exit 1
+```
+
+`mcpot trap classify --rescan --rules rules` applies the rule to stored
+events (`rescanned 32 events with 7 rules: 23 findings`), and the scripted
+client's session goes from info to high. A second `extract` counts the two
+payloads as `MCPOT-025 2` under "matched by reviewed rules" and writes no
+candidate.
+
+Nothing is promoted without a person and a verified MITRE mapping, and the
+candidate files (raw attacker payloads) are git-ignored. Patterns follow the
+shape of the text, not its meaning, so the same attack in different syntax
+gives separate candidates. Details and limits:
+[docs/RULES.md](docs/RULES.md#candidate-rules).

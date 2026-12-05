@@ -62,7 +62,7 @@ def _when(ts: float | None) -> str:
     return datetime.fromtimestamp(ts, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _open_store(data_dir: Path, *, readonly: bool = True) -> Store:
+def open_store(data_dir: Path, *, readonly: bool = True) -> Store:
     path = data_dir / "trap.db"
     if not path.exists():
         error(f"no trap database at {display_path(path)}; start one with `mcpot trap serve`")
@@ -225,7 +225,7 @@ def sessions(
     ] = None,
 ) -> None:
     """List recent visitor sessions, newest first."""
-    store = _open_store(data_dir)
+    store = open_store(data_dir)
     since = time.time() - hours * 3600 if hours else None
     rows = store.sessions(limit=limit, since=since)
     table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, header_style="bold")
@@ -297,7 +297,7 @@ def show(
     data_dir: DataDirOpt = _DEFAULT_DATA,
 ) -> None:
     """Show one session: its requests in order with relative timing, tokens and hits."""
-    store = _open_store(data_dir)
+    store = open_store(data_dir)
     session_id = _session_id(store, session)
     info = store.session(session_id) or {}
     events = store.events(session_id)
@@ -410,7 +410,7 @@ def classify(
     rules_path: RulesOpt = None,
 ) -> None:
     """Label sessions now. A running trap does this every 30 seconds on its own."""
-    store = _open_store(data_dir, readonly=False)
+    store = open_store(data_dir, readonly=False)
     if rescan_rules:
         rules = _trap_rules(rules_path)
         events, findings = rescan(store, rules)
@@ -441,7 +441,7 @@ def export(
     ] = None,
 ) -> None:
     """Write events as JSON lines, the same shape as events.jsonl."""
-    store = _open_store(data_dir)
+    store = open_store(data_dir)
     session_id = _session_id(store, session) if session else None
     events = store.events(session_id, limit=10_000_000)
     with output.open("w", encoding="utf-8", newline="\n") as handle:
@@ -469,7 +469,7 @@ def token(
     if not found:
         console.print("no honeytoken from this instance in the given text")
         raise typer.Exit(code=1)
-    store = _open_store(data_dir) if config.db_path.exists() else None
+    store = open_store(data_dir) if config.db_path.exists() else None
     for token_id in found:
         record = store.token(token_id) if store else None
         if record is None:

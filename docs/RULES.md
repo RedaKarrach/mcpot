@@ -3,9 +3,10 @@
 A rule is one YAML file in `rules/`, named `<id>-<name>.yaml`. The audit
 module evaluates rules against MCP servers and client configs. The trap
 evaluates every rule with a `trap.*` target against each request it
-records (MCPOT-019 to MCPOT-024 are bundled), and writes candidate rules to
-`rules/candidates/`, where they stay until a person promotes them. Validate
-rules with `mcpot rules validate`.
+records (MCPOT-019 to MCPOT-024 are bundled). `mcpot rules extract` turns
+what the trap caught into candidate rules in `rules/candidates/`, where they
+stay until a person promotes them (see [Candidate rules](#candidate-rules)).
+Validate rules with `mcpot rules validate`.
 
 `rules/MCPOT-001-hidden-instructions.yaml` is a complete example.
 
@@ -29,7 +30,7 @@ rules with `mcpot rules validate`.
 | `match` | yes | condition | See below |
 | `redact` | no | bool (default `false`) | Masks matched text in findings: at most 4 characters, then `********`. For rules that match secrets |
 | `examples` | no | `target`, `match`, `no_match` | Inline test cases, run by `mcpot rules test` and the test suite |
-| `provenance` | candidates | `event_ids`, `sessions`, `first_seen`, `last_seen`, `extracted_at`, `extractor` | The trap events a candidate came from; kept on promotion |
+| `provenance` | candidates | `source`, `event_ids`, `events`, `sessions`, `first_seen`, `last_seen`, `extracted_at`, `extractor` | The trap events a candidate came from; kept on promotion. `event_ids` holds at most the first 500, and `events` gives the total when there were more |
 
 Unknown keys are errors, so a typo like `severty:` fails instead of being ignored.
 
@@ -264,12 +265,152 @@ This runs the fixture servers with the current Python interpreter. Point
 `--fixtures` only at a directory whose code you have read. The test suite
 checks that every bundled rule hits at least one of mcpot's own fixtures.
 
+## Candidate rules
+
+The trap records what visitors send. `mcpot rules extract` turns the payloads
+that no reviewed rule matches yet into candidate rules, and a person reads
+each one and promotes or rejects it. Nothing is promoted automatically.
+
+```
+mcpot rules extract                           # from the trap database in ./data
+mcpot rules extract --events events.jsonl     # or from an export
+mcpot rules promote MCPOT-C-8d7e1703 --atlas AML.T0053 --attack T1552.007
+mcpot rules reject MCPOT-C-1a2b3c4d --reason "our own monitoring script"
+```
+
+### What extract does
+
+1. **Collect.** Every string in a `tools/call`'s arguments (`trap.tool_args`),
+   and the path and query of every web request the trap answered with 404
+   (`trap.path`, paths the visitor guessed).
+2. **Keep payloads.** An argument value is kept if it has shell operators, a
+   file path, a URL, command-line flags, code syntax or encoded data
+   (percent, `\x` or `\u` escapes, base64, long hex). `default` or `20` is not
+   a payload. Paths that browsers and clients fetch on their own
+   (`/favicon.ico`, `/sitemap.xml`, `/.well-known/...`) are dropped, and so
+   are values with control or invisible characters.
+3. **Skip what is covered.** A value that a reviewed rule, a rejected
+   candidate or an edited candidate already matches is skipped. What is left
+   is what nothing covers yet.
+4. **Normalize.** The text is normalized as the matchers do it (NFKC,
+   invisible characters removed, look-alike letters folded). Hosts after
+   `://`, UUIDs, IPv4 addresses, base64, hex runs of 16 or more, words of 16
+   or more mixed letters and digits, and numbers become placeholders. Values
+   are cut at 4,096 characters and 64 tokens; a cut value gives a pattern for
+   its beginning.
+5. **Cluster.** Values with the same tokens are one variant. A variant joins
+   an earlier cluster when it has the same shape (same length, same
+   punctuation and placeholders in the same places), the same first word, and
+   repeats at least 60% of the cluster's fixed words (and at least two).
+   Words that differ become slots, and slots never count toward the 60%, so a
+   chain of near-duplicates cannot drift away from the payload that started
+   the cluster.
+6. **Write.** Every cluster seen from at least `--min-sessions` sessions
+   (default 2) becomes a candidate, up to `--limit` (default 50), most
+   sessions first. Smaller clusters are counted in the output, not written.
+   `--dry-run` writes nothing.
+
+### The pattern
+
+Fixed words and punctuation are literals. A word that differs between
+members becomes `\w{1,N}`, whitespace becomes `\s{1,N}`, and a placeholder
+becomes its own bounded class. N follows the longest value seen, with a floor
+(16 for words, 8 for whitespace). Lookarounds keep the pattern from matching
+inside a longer word:
+
+```
+(?<!\w)kubectl\s{1,8}get\s{1,8}secrets\s{1,8}-n\s{1,8}\w{1,16}\s{1,8}-o\s{1,8}\w{1,16}(?!\w)
+```
+
+No two neighbouring parts can match the same character, so a match attempt
+never backtracks more than one run: the cost is linear in the input, whatever
+the visitor sent. The tests time generated patterns against 64 KiB of hostile
+input. A cluster whose fixed text is shorter than 3 characters is dropped as
+too generic, and every candidate must pass the loader's checks and match its
+own examples before it is written.
+
+### The candidate file
+
+`rules/candidates/<id>-<name>.yaml` is a complete rule with
+`status: candidate`, `severity: medium` (`low` for probe paths),
+`precision: low`, up to five captured payloads as `examples`, and
+`provenance` with the source event ids. The folder is git-ignored and never in
+the wheel. The id is a hash of the cluster's first variant, so it stays the
+same when later runs add events to the cluster.
+
+Tool-argument candidates also target `*.description`, `server.instructions`,
+`tool.param.value` and `config.args`: a server that puts the payload in front
+of an agent, or a client config that runs it, is what the audit should flag.
+Probe-path candidates target `trap.path` only.
+
+The header holds a hash of the file's body. A later `extract` refreshes a
+file whose hash still matches and leaves alone a file you edited; the
+payloads an edited candidate matches stay out of new candidates. A candidate
+that a run no longer produces (its events were purged, or a reviewed rule
+now covers them) is listed as stale and kept. Delete or reject it yourself.
+
+### Review
+
+Read the pattern and the examples, and look at the sessions behind them
+(`mcpot trap show <session>`). Before promoting:
+
+- The examples are real captured payloads. Replace real hosts and addresses
+  with documentation values (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24,
+  `example.com`) before the rule is published. Promote warns when it finds a
+  public IP address.
+- Add `no_match` examples. A candidate has none.
+- Check the slots. A slot that only saw `default` and `payments` accepts any
+  word up to its bound.
+- Set `severity`, `title`, `description` and `remediation` for what the
+  payload does.
+
+### Promote
+
+`mcpot rules promote <id>` moves the candidate to
+`rules/MCPOT-nnn-<name>.yaml`, with the next free id across the bundled rules
+and `--rules-dir`, `status: experimental` (`--stable` for stable), and without
+the `candidate` tag. `provenance` is kept. Promote refuses a candidate without
+a MITRE mapping: add IDs with `--atlas` and `--attack`, or in the file. Every
+ID must be in `mcpot/engine/mitre.py`. The refusal suggests AML.T0053 (AI
+Agent Tool Invocation) for tool arguments, and AML.T0006 with T1595.003 for
+probe paths; add IDs for what the payload does. The new file is written and
+validated before the candidate is deleted, so a failure leaves the candidate
+where it was.
+
+In a checkout of this repository `rules/` is the bundled folder, so
+`mcpot rules test`, the audit and the trap use the new rule at once, and
+`mcpot trap classify --rescan` applies it to stored events. With an installed
+mcpot, `rules/` in the current folder is yours, and nothing reads it unless
+told to: `--rules rules` makes the audit and the trap load that folder
+**instead of** the bundled rules. Keep a copy of the bundled rules in it if you
+want both. `extract` and `promote` always see the bundled rules together with
+`--rules-dir`; a rule in `--rules-dir` replaces the bundled rule with the same
+id.
+
+### Reject
+
+`mcpot rules reject <id>` moves the candidate to `rules/candidates/rejected/`,
+with the date and `--reason` as a comment. Rejected files are never loaded as
+rules, and `extract` skips the payloads they match, so the suggestion does not
+come back. Move the file back to undo.
+
+### Limits
+
+- Clusters are built from the shape of the text, not its meaning.
+  `cat /etc/passwd` and `less /etc/passwd` give two candidates (the first
+  word must match), and so do reordered flags or a different quoting style.
+- Only tool arguments and 404 paths are read. Headers, user agents and
+  other request bodies are not mined.
+- Sessions are counted, not actors. Someone who knows mcpot can send a
+  crafted payload from two addresses and get a candidate written. Review is
+  what stops a misleading rule (see [THREAT-MODEL.md](THREAT-MODEL.md)).
+
 ## What the loader checks
 
 - One YAML document per file, at most 256 KiB, no duplicate keys, no aliases.
 - The schema above, including unknown keys, regex syntax, check params and target patterns.
 - File name equals `<id>-<name>.yaml`.
-- `status: candidate` files live in `candidates/`, and nothing else does.
+- `status: candidate` files live in `candidates/`, and nothing else does. `candidates/rejected/` is never loaded.
 - Candidates have a `MCPOT-C-` id and `provenance`; reviewed rules have a MITRE mapping.
 - No two loaded rules share an id or a name.
 

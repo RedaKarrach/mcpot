@@ -33,8 +33,8 @@ keeps a single weak signal from producing a confident label. `unknown` has
 confidence 0. Context signals (label `-`) are shown with the reasons but
 count for nothing.
 
-Example, the fixture agent in `tests/fixtures/trap/events.jsonl`: six tool
-calls about seven seconds apart (`think_then_act`, 3.0 for `ai_agent`), MCP
+Example, the fixture agent in `tests/fixtures/trap/events.jsonl`: seven tool
+calls, a median of 7.5 seconds apart (`think_then_act`, 3.0 for `ai_agent`), MCP
 clientInfo, a full handshake and a clean close (1.0 + 0.5 + 0.3 = 1.8 for
 `mcp_client`) and one path-traversal argument (`injection_payloads`, 1.0 for
 `scanner`). The label is `ai_agent`, with confidence

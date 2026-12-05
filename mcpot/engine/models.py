@@ -578,11 +578,20 @@ class Provenance(_Spec):
 
     source: Literal["trap"] = "trap"
     event_ids: tuple[int, ...] = Field(min_length=1)
+    """Trap event ids behind the rule; the extractor keeps at most the first 500."""
+    events: int | None = Field(default=None, ge=1)
+    """How many events there were in all, when ``event_ids`` is a sample."""
     sessions: int = Field(ge=1)
     first_seen: datetime
     last_seen: datetime
     extracted_at: datetime
     extractor: str
+
+    @model_validator(mode="after")
+    def _counts(self) -> Provenance:
+        if self.events is not None and self.events < len(self.event_ids):
+            raise ValueError("events must be at least the number of event_ids")
+        return self
 
 
 class Rule(_Spec):

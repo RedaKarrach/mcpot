@@ -24,3 +24,4 @@ htmlcov/
 # payloads. Review them, then promote with `mcpot rules promote <id>`.
 rules/candidates/*.yaml
 rules/candidates/*.yml
+rules/candidates/rejected/

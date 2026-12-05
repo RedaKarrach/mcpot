@@ -77,6 +77,7 @@ ATTACK_TECHNIQUES: Final[Mapping[str, str]] = MappingProxyType(
         "T1550.001": "Use Alternate Authentication Material: Application Access Token",
         "T1552.001": "Unsecured Credentials: Credentials In Files",
         "T1552.005": "Unsecured Credentials: Cloud Instance Metadata API",
+        "T1552.007": "Unsecured Credentials: Container API",
         "T1555.003": "Credentials from Password Stores: Credentials from Web Browsers",
         "T1567": "Exfiltration Over Web Service",
         "T1595": "Active Scanning",

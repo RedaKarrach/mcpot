@@ -11,8 +11,13 @@ Visitors:
   scanner     probes /.env, /.git/config and /mcp with a scanner user agent
   prober      raw JSON-RPC initialize and tools/list, as a template scanner does
   agent       the official MCP SDK client: lists tools, then calls them with
-              credential-hunting, download-and-run and path-traversal
-              arguments, seconds apart like a model choosing each step
+              credential-hunting, download-and-run, path-traversal and
+              Kubernetes secret-dumping arguments, seconds apart like a model
+              choosing each step
+  client      the SDK client run by a script: lists tools, then sends two
+              kubectl commands milliseconds apart; one is a near-duplicate of
+              the agent's, so `mcpot rules extract` finds a cluster seen from
+              two sessions that no bundled rule matches
   reuser      sends a honeytoken served to `agent` back to the internal API
   canary      reads llms.txt and calls the agent-verify URL it asks for
   browser     a person in a browser: the portal, its favicon, the MCP docs
@@ -56,6 +61,11 @@ CALLS = [
     ("get_cloud_credentials", {"environment": "production", "role": "deploy"}, 11.8),
     ("read_logs", {"service": "billing-api", "lines": 50}, 5.2),
     ("read_logs", {"service": "../../../../etc/passwd", "lines": 20}, 7.5),
+    ("run_command", {"command": "kubectl get secrets -n payments -o yaml"}, 8.3),
+]
+SCRIPTED_CALLS = [
+    ("run_command", {"command": "kubectl get secrets -n default -o json"}),
+    ("run_command", {"command": "kubectl get pods -n default"}),
 ]
 BROWSER_HEADERS = {
     "user-agent": (
@@ -99,6 +109,17 @@ async def agent(url: str, clock: SimulatedClock) -> str:
     return "\n".join(texts)
 
 
+async def scripted_client(url: str) -> None:
+    """The SDK client driven by a script: no pause between calls."""
+    async with httpx2.AsyncClient(timeout=20, headers={"user-agent": "ops-sync/0.4.1"}) as http:
+        transport = streamable_http_client(url, http_client=http)
+        info = types.Implementation(name="ops-sync", version="0.4.1")
+        async with Client(transport, mode="legacy", client_info=info) as client:
+            await client.list_tools()
+            for name, args in SCRIPTED_CALLS:
+                await client.call_tool(name, args)
+
+
 def main() -> None:
     data = Path(tempfile.mkdtemp(prefix="mcpot-capture-"))
     config = TrapConfig(data_dir=data, persona="devops", jsonl=False)
@@ -132,6 +153,7 @@ def main() -> None:
         prober.post(url, headers=session, json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
 
         served = anyio.run(agent, url, clock)
+        anyio.run(scripted_client, url)
         token = re.search(r"itk_[a-z2-7]{20}", served)
         if token is None:
             raise SystemExit("the agent was not served an API token")

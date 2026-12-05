@@ -90,6 +90,37 @@ The instance secret (`MCPOT_TRAP_SECRET` or `<data dir>/secret.key`, mode
 0600) keys the honeytokens. Anyone with it can mint ids that pass the
 checksum, so keep it out of the repository and out of shared logs.
 
+## Rule extraction
+
+`mcpot rules extract` reads what visitors sent and writes regexes from it, so
+attackers have a say in what reaches `rules/candidates/`, and through review,
+`rules/`.
+
+- **Payloads stay data.** The extractor tokenizes visitor text and writes it
+  into a pattern as escaped literals. It never runs or evaluates it, and never
+  compiles visitor text as a regex of its own.
+- **Generated patterns run in linear time.** They are literals and bounded
+  character classes, and no class can match the first character of the part
+  after it, so no payload can produce a pattern that backtracks
+  catastrophically. Tests time generated patterns on 64 KiB of hostile input.
+  Every candidate also goes through the normal rule checks and must match its
+  own examples, or it is not written.
+- **Candidate files hold raw payloads.** `rules/candidates/` is git-ignored
+  and excluded from the wheel. Values with control or invisible characters
+  are skipped, YAML is written as ASCII with escapes, and terminal output
+  escapes what it prints, so a reviewer sees exactly what was sent.
+- **Rule poisoning.** Someone who knows mcpot can send the same payload from
+  two addresses and get a candidate written. A promoted pattern that is too
+  broad floods the audit with findings; a rejected or edited candidate keeps
+  the payloads it matches out of later runs, which an attacker could use to
+  hide a variant. Nothing is promoted automatically, promotion needs a
+  verified MITRE mapping, and every candidate lists the sessions and events
+  behind it. Treat a candidate as a lead, like a session label.
+- **Examples can identify people.** Captured payloads may contain hosts,
+  addresses or tokens that belong to the visitor or to someone they target.
+  Promote warns about public IP addresses in examples; replace them with
+  documentation values before a rule is published.
+
 ## The audit side
 
 - `mcpot audit server --stdio CMD` **runs** `CMD`. Scan only commands you

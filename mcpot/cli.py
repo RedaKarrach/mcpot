@@ -20,6 +20,7 @@ from mcpot.audit.commands import audit_app, lock
 from mcpot.audit.report import SEVERITY_STYLE, location_text, visible
 from mcpot.clikit import console, error, load_rules_or_exit, print_wide
 from mcpot.engine import RuleSet, run_examples
+from mcpot.rulecommands import rules_extract, rules_promote, rules_reject
 from mcpot.ruletest import FixtureError, run_fixtures
 from mcpot.trap.commands import trap_app
 
@@ -199,3 +200,8 @@ def _fixture_report(ruleset: RuleSet, root: Path) -> int:
     if missed:
         console.print(Text("rules without fixture hits: " + ", ".join(missed)), soft_wrap=True)
     return len(run.errors)
+
+
+rules_app.command("extract")(rules_extract)
+rules_app.command("promote")(rules_promote)
+rules_app.command("reject")(rules_reject)
