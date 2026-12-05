@@ -85,7 +85,7 @@ name and version it reported. Derived from that: trap rule hits with their
 MITRE IDs, and each session's label with its reasons. The trap only stores
 what visitors send to it.
 IP addresses can be personal data; check what your jurisdiction requires
-before you run it (see [DEPLOY.md](DEPLOY.md)).
+before you run it (see [deploy/DEPLOY.md](../deploy/DEPLOY.md)).
 
 The instance secret (`MCPOT_TRAP_SECRET` or `<data dir>/secret.key`, mode
 0600) keys the honeytokens. Anyone with it can mint ids that pass the
@@ -147,7 +147,7 @@ built for that reader:
   promoted file says it came from the dashboard.
 - **Loopback by default.** `mcpot dashboard` binds `127.0.0.1`; compose
   publishes its port on the host's loopback address, on a network the trap
-  container cannot reach. Use an SSH tunnel ([DEPLOY.md](DEPLOY.md#dashboard)).
+  container cannot reach. Use an SSH tunnel ([deploy/DEPLOY.md](../deploy/DEPLOY.md#dashboard)).
 
 What it does not protect against:
 

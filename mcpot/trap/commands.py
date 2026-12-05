@@ -223,11 +223,19 @@ def sessions(
     hours: Annotated[
         float | None, typer.Option(help="Only sessions active in the last N hours.")
     ] = None,
+    as_json: Annotated[
+        bool, typer.Option("--json", help="One JSON object per session and line, for scripts.")
+    ] = False,
 ) -> None:
     """List recent visitor sessions, newest first."""
     store = open_store(data_dir)
     since = time.time() - hours * 3600 if hours else None
     rows = store.sessions(limit=limit, since=since)
+    if as_json:
+        # ensure_ascii escapes control characters, so visitor text stays inert.
+        for row in rows:
+            typer.echo(json.dumps(row, ensure_ascii=True, sort_keys=True))
+        return
     table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, header_style="bold")
     for column in ("LAST SEEN (UTC)", "SESSION", "SOURCE", "CLASS"):
         table.add_column(column, no_wrap=True)

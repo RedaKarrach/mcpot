@@ -7,7 +7,7 @@
 #
 # The second site, :8081, is the dashboard. docker-compose.yml publishes it on
 # the host's loopback address only; reach it through an SSH tunnel
-# (docs/DEPLOY.md). It is plain HTTP inside the tunnel.
+# (deploy/DEPLOY.md). It is plain HTTP inside the tunnel.
 
 {
 	admin off

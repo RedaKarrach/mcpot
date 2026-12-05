@@ -22,11 +22,13 @@ ENV PATH=/opt/mcpot/bin:$PATH \
 RUN groupadd --system --gid 10001 mcpot \
     && useradd --system --uid 10001 --gid mcpot --no-create-home \
        --home-dir /nonexistent --shell /usr/sbin/nologin mcpot \
-    && mkdir /data \
-    && chown mcpot:mcpot /data \
+    && mkdir /data /rules \
+    && chown mcpot:mcpot /data /rules \
     && chmod 0700 /data
 COPY --from=build /opt/mcpot /opt/mcpot
 USER 10001:10001
+# /rules exists in the image so that a new named volume mounted there (the
+# dashboard's, in docker-compose.yml) starts owned by mcpot, not by root.
 VOLUME ["/data"]
 # 8080 the trap, 8081 the dashboard.
 EXPOSE 8080 8081

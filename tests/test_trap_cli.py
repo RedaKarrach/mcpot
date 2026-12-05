@@ -61,6 +61,17 @@ def test_sessions_and_show(visited: tuple[Trap, str]) -> None:
     assert "honeytoken hits" in output
 
 
+def test_sessions_json(visited: tuple[Trap, str]) -> None:
+    trap, _token = visited
+    code, output = invoke(trap, "trap", "sessions", "--json")
+    assert code == 0
+    rows = [json.loads(line) for line in output.splitlines()]
+    assert {r["user_agent"] for r in rows} == {"agent-a", "curl/8.5.0"}
+    reuser = next(r for r in rows if r["user_agent"] == "curl/8.5.0")
+    assert reuser["token_hits"] == 1
+    assert "AML.T0091.000" in reuser["atlas"]
+
+
 def test_token_lookup(visited: tuple[Trap, str]) -> None:
     trap, token = visited
     code, output = invoke(trap, "trap", "token", f"found {token} in a paste")
