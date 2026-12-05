@@ -8,6 +8,7 @@ returns it), so the engine does not depend on a particular SDK version.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
@@ -171,7 +172,11 @@ def prompt_item(source: str, prompt: Mapping[str, Any]) -> Item:
 def server_item(
     source: str, initialize_result: Mapping[str, Any], endpoint: str | None = None
 ) -> Item:
-    """Server-level item from an ``initialize`` result (``serverInfo``, ``instructions``)."""
+    """Server-level item from ``serverInfo`` and ``instructions``.
+
+    Takes an ``initialize`` result, or a ``server/discover`` result reshaped to
+    the same keys (2026-07-28 moved ``serverInfo`` into ``_meta``).
+    """
     fields: list[FieldValue] = []
     info = initialize_result.get("serverInfo")
     if isinstance(info, Mapping):
@@ -187,6 +192,9 @@ def server_item(
 
 URL_KEYS: Final = ("url", "serverUrl", "httpUrl")
 """Keys clients use for a remote server's address (VS Code/Cursor, Windsurf, Gemini CLI)."""
+_SECRET_KEY: Final = re.compile(r"secret|token|password|api_?key", re.IGNORECASE)
+_REF_KEY: Final = re.compile(r"env_?var|helper|_env$", re.IGNORECASE)
+"""Keys that hold the *name* of a variable or a command, not a secret (``bearer_token_env_var``)."""
 
 
 def config_item(source: str, key: str, entry: Mapping[str, Any]) -> Item:
@@ -210,6 +218,20 @@ def config_item(source: str, key: str, entry: Mapping[str, Any]) -> Item:
     if isinstance(headers, Mapping):
         for name, value in headers.items():
             fields.append(FieldValue("config.headers", f"headers.{name}", f"{name}: {value}"))
+    # OAuth client secrets and similar sit outside env in some clients
+    # (Codex `oauth.client_secret`, Cursor `auth.CLIENT_SECRET`, Devin
+    # `oauthClientSecret`). They are read as config.env so secret rules see them.
+    for group in ("oauth", "auth"):
+        sub = entry.get(group)
+        if isinstance(sub, Mapping):
+            for name, value in sub.items():
+                if isinstance(value, str) and value:
+                    fields.append(FieldValue("config.env", f"{group}.{name}", f"{name}={value}"))
+    for name, value in entry.items():
+        if not isinstance(value, str) or not value or _REF_KEY.search(name):
+            continue
+        if _SECRET_KEY.search(name):
+            fields.append(FieldValue("config.env", name, f"{name}={value}"))
     return Item(source, "config", key, tuple(fields))
 
 

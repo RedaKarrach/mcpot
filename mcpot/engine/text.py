@@ -162,15 +162,21 @@ def keyword_pattern(
 def find_spans(
     raw: str, patterns: Sequence[re.Pattern[str]], *, normalize_text: bool = True
 ) -> list[tuple[int, int]]:
-    """Raw-text spans where any pattern matches. Empty matches are ignored."""
+    """Raw-text spans where any pattern matches. Empty matches are ignored.
+
+    A pattern with a named group ``hit`` reports only that group's span, so a
+    rule can match ``API_KEY=value`` but point the evidence at the value.
+    """
     capped = raw[:MAX_FIELD_CHARS]
     view = normalize(capped) if normalize_text else NormalizedText(capped, None)
     spans: set[tuple[int, int]] = set()
     for pattern in patterns:
+        narrow = "hit" in pattern.groupindex
         for match in pattern.finditer(view.text):
-            if match.end() == match.start():
+            start, end = match.span("hit") if narrow and match.start("hit") >= 0 else match.span()
+            if end == start:
                 continue
-            spans.add(view.raw_span(match.start(), match.end()))
+            spans.add(view.raw_span(start, end))
             if len(spans) >= MAX_SPANS_PER_FIELD:
                 return sorted(spans)
     return sorted(spans)
@@ -204,7 +210,7 @@ def describe_code_points(chars: Iterable[str], limit: int = 3) -> str:
 def printable_ratio(text: str) -> float:
     if not text:
         return 0.0
-    good = sum(1 for ch in text if ch != "�" and (ch.isprintable() or ch in "\n\r\t"))
+    good = sum(1 for ch in text if ch != "\ufffd" and (ch.isprintable() or ch in "\n\r\t"))
     return good / len(text)
 
 

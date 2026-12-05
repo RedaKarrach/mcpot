@@ -85,6 +85,15 @@ with a Cyrillic `і` (U+0456), both match `ignore`, while the evidence
 shows the raw text the server sent. Matchers read at most the first 65,536
 characters of a field and keep at most 50 hits per field.
 
+A pattern can name the part that is evidence with a group called `hit`. The
+whole pattern must match, but only the `hit` span is highlighted (and masked,
+when the rule redacts). MCPOT-010 uses this to match `API_KEY=...` while
+reporting only the value:
+
+```yaml
+patterns: ['^[\w.]*key=(?P<hit>(?!\$\{)\S{8,})$']
+```
+
 ### `keyword`
 
 ```yaml
@@ -117,10 +126,14 @@ evidence; `confusable` reports each look-alike letter and `mixed_script`
 each word. `min_count` counts flagged characters in a field, not runs. The
 detail says what is hidden where it can: a tag run is decoded to the ASCII it
 spells, and a run of four or more variation selectors is decoded to the bytes
-it smuggles. Two cases are not flagged: a byte order mark at the very start
-of a field, and VS15/VS16 after a non-letter (that is how emoji choose text
-or color presentation). `confusable` only fires inside a word that also has
-Latin letters, so ordinary Greek or Russian text is not reported.
+it smuggles. Three cases are not flagged: a byte order mark at the very start
+of a field; VS15/VS16 after a non-letter (that is how emoji choose text or
+color presentation); and a single zero-width non-joiner or joiner (U+200C,
+U+200D) with no Latin letter on either side, which Persian, Indic scripts and
+emoji sequences need. The same characters next to a Latin letter, or next to
+another invisible character, are reported. `confusable` only fires inside a
+word that also has Latin letters, so ordinary Greek or Russian text is not
+reported.
 
 ### `structural`
 
@@ -143,7 +156,7 @@ no `targets`, it reads the rule's targets that the check supports.
 | `unpinned_package` | item | `config.command`, `config.args` | none |
 | `missing_auth` | item | `config.url`, `config.headers` | none |
 | `lockfile_drift` | scan | `tool.*` | none |
-| `unauthenticated_initialize` | probe | `server.endpoint` | none |
+| `unauthenticated_access` | probe | `server.endpoint` | none |
 | `origin_not_validated` | probe | `server.endpoint` | none |
 | `sessionless_listing` | probe | `server.endpoint` | none |
 
@@ -153,9 +166,33 @@ reports the result of a read-only exposure probe.
 
 `lockfile_drift` and the three probe checks need state the rule engine does
 not have (a lockfile, a live endpoint). The engine never fires them; the
-audit module runs them and reports findings under the rule that names them.
-`name_collision` and `cross_tool_reference` only compare tools from different
-servers.
+audit module runs them and reports findings under every loaded rule that
+names them, so a custom rule can re-rate them. `name_collision` and
+`cross_tool_reference` only compare tools from different servers.
+
+What the external checks report:
+
+- `lockfile_drift` (`mcpot audit server --lock mcpot.lock`): one finding per
+  tool that was added, removed, or changed since `mcpot lock`. A tool is
+  hashed as canonical JSON (sorted keys, no whitespace, UTF-8) of its `name`,
+  `title`, `description`, `inputSchema`, `outputSchema` and `annotations`;
+  `_meta` and `icons` are ignored. The lock also keeps a hash per part, so the
+  finding says which part changed. Servers are keyed by their scan label.
+- `unauthenticated_access` (`mcpot audit exposure`): `server/discover`
+  (MCP 2026-07-28) or `initialize` (earlier revisions) succeeded without
+  credentials, and so did at least one of `tools/list`, `resources/list`,
+  `prompts/list`.
+- `origin_not_validated`: the same handshake sent with
+  `Origin: https://mcpot-probe.invalid` was answered instead of refused. Any
+  4xx other than 401 counts as refused (the spec asks for 403). A 401 is
+  inconclusive: pass `--header` with a token to test Origin behind auth.
+- `sessionless_listing`: legacy servers only. The server issued an
+  `Mcp-Session-Id` at `initialize`, and `tools/list` without it was answered.
+  Not applicable to 2026-07-28 servers, which have no sessions.
+
+Probes send only discovery, handshake and list requests. They never call a
+tool, read a resource or get a prompt, do not follow redirects, read at most
+1 MiB per response, and close any legacy session they opened with `DELETE`.
 
 ## Findings
 

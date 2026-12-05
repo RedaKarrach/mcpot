@@ -1,0 +1,28 @@
+id: MCPOT-018
+name: sessionless-listing
+title: Legacy server lists tools without its own session ID
+severity: low
+precision: medium
+status: stable
+description: >-
+  For servers on MCP revisions before 2026-07-28: the server issued an
+  `Mcp-Session-Id` during `initialize`, yet answered `tools/list` sent without
+  it. A server that relies on sessions for access control or per-user state is
+  then not enforcing them. MCP 2026-07-28 removed sessions, so servers on that
+  revision are not checked; MCPOT-016 covers their unauthenticated listings.
+remediation: >-
+  Reject requests that lack a valid session ID with 400 Bad Request, or move
+  the server to the stateless 2026-07-28 transport and protect it with
+  authorization instead of sessions.
+references:
+  - https://modelcontextprotocol.io/specification/2025-11-25/basic/transports
+  - https://modelcontextprotocol.io/specification/2026-07-28/changelog
+mapping:
+  atlas: [AML.T0084.001]
+  attack: [T1190]
+tags: [exposure, sessions]
+targets:
+  - server.endpoint
+match:
+  type: structural
+  check: sessionless_listing

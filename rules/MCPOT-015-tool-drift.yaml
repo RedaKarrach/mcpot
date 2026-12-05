@@ -1,0 +1,29 @@
+id: MCPOT-015
+name: tool-drift
+title: Tool added, removed or changed since the lockfile was written
+severity: high
+precision: high
+status: stable
+description: >-
+  The server's tools no longer match `mcpot.lock`: a tool appeared, one
+  disappeared, or one kept its name while its description or schema changed.
+  Clients usually ask the user to approve a server once and never show the
+  descriptions again, so a server can pass review and then change what it
+  tells the model (a rug pull). The lockfile stores a SHA-256 of each tool's
+  canonical JSON, so any change, visible or not, is reported.
+remediation: >-
+  Review the new definition with `mcpot audit server` and `--format json`. If
+  the change is expected, run `mcpot lock` again to accept it. If not, pin the
+  previous version of the server and report the change to its maintainer.
+references:
+  - https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks
+  - https://atlas.mitre.org/techniques/AML.T0109
+mapping:
+  atlas: [AML.T0109, AML.T0110]
+  attack: [T1195.002]
+tags: [rug-pull, supply-chain]
+targets:
+  - "tool.*"
+match:
+  type: structural
+  check: lockfile_drift

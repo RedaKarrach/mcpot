@@ -369,11 +369,11 @@ STRUCTURAL_CHECKS: Final[Mapping[str, CheckSpec]] = MappingProxyType(
             NoParams,
             "tool added, removed or changed since `mcpot lock`",
         ),
-        "unauthenticated_initialize": CheckSpec(
+        "unauthenticated_access": CheckSpec(
             CheckScope.PROBE,
             frozenset({"server.endpoint"}),
             NoParams,
-            "initialize succeeds without credentials",
+            "server/discover or initialize and tools/list answer without credentials",
         ),
         "origin_not_validated": CheckSpec(
             CheckScope.PROBE,
@@ -385,7 +385,7 @@ STRUCTURAL_CHECKS: Final[Mapping[str, CheckSpec]] = MappingProxyType(
             CheckScope.PROBE,
             frozenset({"server.endpoint"}),
             NoParams,
-            "tools/list answers without an initialized session",
+            "legacy server: tools/list answers without the session ID it issued",
         ),
     }
 )

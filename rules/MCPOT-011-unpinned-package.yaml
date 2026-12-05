@@ -1,0 +1,30 @@
+id: MCPOT-011
+name: unpinned-package
+title: Server launched from a package without a pinned version
+severity: medium
+precision: high
+status: stable
+description: >-
+  The config starts the server with a package runner (`npx`, `bunx`,
+  `pnpm dlx`, `uvx`, `uv tool run`, `pipx run`, `docker run`) and names the
+  package without an exact version, or with `@latest` or a range. Every client
+  start then runs whatever the registry serves at that moment. A compromised
+  maintainer account or a malicious update reaches you without any change on
+  your side; this is how a reviewed server turns into a rug pull.
+remediation: >-
+  Pin an exact version (`pkg@1.4.2`, `pkg==1.4.2`, an image digest or a fixed
+  tag), review changes before you bump it, and record the reviewed tools with
+  `mcpot lock`.
+references:
+  - https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+  - https://docs.npmjs.com/cli/v11/commands/npx
+mapping:
+  atlas: [AML.T0010.005, AML.T0109]
+  attack: [T1195.002]
+tags: [supply-chain, config]
+targets:
+  - config.command
+  - config.args
+match:
+  type: structural
+  check: unpinned_package

@@ -1,0 +1,85 @@
+name: mcpot audit config
+description: >-
+  Check the MCP client config files in a repository (.mcp.json, .cursor/mcp.json,
+  .vscode/mcp.json and others) for plaintext secrets, unpinned packages and risky
+  servers, and upload the findings to GitHub code scanning.
+author: Reda Karrach
+branding:
+  icon: shield
+  color: orange
+
+inputs:
+  path:
+    description: Folder to search for project-level client configs, or one config file.
+    required: false
+    default: "."
+  fail-on:
+    description: Fail the step if a finding is at or above this severity (critical, high, medium, low, info, none).
+    required: false
+    default: high
+  sarif-file:
+    description: Where to write the SARIF report.
+    required: false
+    default: mcpot.sarif
+  upload:
+    description: Upload the SARIF report to code scanning (needs `security-events write` permission).
+    required: false
+    default: "true"
+  python-version:
+    description: Python used to run mcpot.
+    required: false
+    default: "3.12"
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report.
+    value: ${{ inputs.sarif-file }}
+  exit-code:
+    description: "mcpot's exit code: 0 clean, 1 findings at or above fail-on, 2 the audit could not run."
+    value: ${{ steps.audit.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install mcpot from this action's ref
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: python -m pip install --disable-pip-version-check --quiet "$ACTION_PATH"
+
+    - name: Audit MCP client configs
+      id: audit
+      shell: bash
+      env:
+        AUDIT_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        set +e
+        mcpot audit config "$AUDIT_PATH" --format sarif --output "$SARIF_FILE" --fail-on "$FAIL_ON"
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -ge 2 ]; then exit "$code"; fi
+        exit 0
+
+    - name: Upload SARIF to code scanning
+      if: ${{ always() && inputs.upload == 'true' && hashFiles(inputs.sarif-file) != '' }}
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: mcpot-config
+
+    - name: Fail on findings
+      if: ${{ steps.audit.outputs.exit-code == '1' }}
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        echo "::error::mcpot found MCP config issues at or above '$FAIL_ON'. See the code scanning alerts or $SARIF_FILE."
+        exit 1

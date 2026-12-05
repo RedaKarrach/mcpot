@@ -1,0 +1,29 @@
+id: MCPOT-017
+name: origin-not-validated
+title: Server accepts requests from a foreign Origin
+severity: high
+precision: high
+status: stable
+description: >-
+  An exposure probe sent a request with `Origin: https://mcpot-probe.invalid`
+  and the server processed it instead of answering 403. The MCP Streamable
+  HTTP transport requires servers to validate the Origin header to stop DNS
+  rebinding: without it, any web page the user opens can script requests to a
+  server on localhost or the internal network and drive its tools.
+remediation: >-
+  Reject requests whose Origin is present and not on an allow-list with 403.
+  The official SDKs enable this for localhost when you pass a host and allowed
+  origins (Python: `TransportSecuritySettings`). Bind local servers to
+  127.0.0.1, not 0.0.0.0.
+references:
+  - https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
+  - https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security
+mapping:
+  atlas: [AML.T0049]
+  attack: [T1190]
+tags: [exposure, dns-rebinding]
+targets:
+  - server.endpoint
+match:
+  type: structural
+  check: origin_not_validated

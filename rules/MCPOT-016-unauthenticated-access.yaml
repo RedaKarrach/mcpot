@@ -1,0 +1,29 @@
+id: MCPOT-016
+name: unauthenticated-access
+title: Server answers MCP requests without credentials
+severity: medium
+precision: medium
+status: stable
+description: >-
+  An exposure probe sent `server/discover` (MCP 2026-07-28) or `initialize`
+  (earlier revisions) and then `tools/list` with no credentials, and the
+  server answered. Anyone who can reach the URL can read the tool list and,
+  by extension, call the tools. That is fine for a public read-only server
+  and a problem for anything that touches private data. A server that
+  requires authorization answers 401 with a `WWW-Authenticate` header.
+remediation: >-
+  Put the server behind MCP authorization (OAuth 2.1 with protected resource
+  metadata) or at least a bearer token checked on every request. Bind local
+  development servers to 127.0.0.1.
+references:
+  - https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+  - https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
+mapping:
+  atlas: [AML.T0049, AML.T0084.001]
+  attack: [T1190]
+tags: [exposure, authentication]
+targets:
+  - server.endpoint
+match:
+  type: structural
+  check: unauthenticated_access

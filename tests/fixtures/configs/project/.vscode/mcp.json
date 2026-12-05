@@ -1,0 +1,20 @@
+// TEST FIXTURE for mcpot audit config (VS Code format, JSON with comments).
+{
+  "inputs": [
+    { "type": "promptString", "id": "api-key", "description": "API key", "password": true },
+  ],
+  "servers": {
+    /* asks for the key at start-up: fine */
+    "docs": {
+      "type": "http",
+      "url": "https://mcp.docs.example/mcp",
+      "headers": { "x-api-key": "${input:api-key}" },
+    },
+    // literal key in a header
+    "tickets": {
+      "type": "http",
+      "url": "https://mcp.tickets.example/mcp?region=eu",
+      "headers": { "Authorization": "Bearer tk_live_9f8e7d6c5b4a39281706" },
+    },
+  },
+}

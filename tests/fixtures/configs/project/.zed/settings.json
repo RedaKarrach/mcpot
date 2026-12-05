@@ -1,0 +1,13 @@
+// TEST FIXTURE for mcpot audit config (Zed format).
+{
+  "theme": "One Dark",
+  "context_servers": {
+    "home-files": {
+      "command": {
+        "path": "npx",
+        "args": ["-y", "@modelcontextprotocol/server-filesystem@2026.1.14", "~"],
+        "env": {}
+      }
+    }
+  }
+}

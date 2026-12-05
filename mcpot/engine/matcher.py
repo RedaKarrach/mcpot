@@ -38,6 +38,7 @@ from mcpot.engine.text import (
     compiled,
     describe_code_points,
     find_spans,
+    is_invisible,
     is_tag,
     is_variation_selector,
     keyword_pattern,
@@ -76,11 +77,25 @@ def _search(
     return out
 
 
+def _latin_side(ch: str) -> bool:
+    return bool(ch) and (ord(ch) < 0x80 or letter_script(ch) == "latin")
+
+
 def _char_class(text: str, i: int) -> str | None:
     ch = text[i]
     cp = ord(ch)
     if cp in ZERO_WIDTH:
-        return None if cp == 0xFEFF and i == 0 else "zero_width"
+        if cp == 0xFEFF and i == 0:
+            return None  # byte order mark
+        if cp in (0x200C, 0x200D):
+            # ZWNJ/ZWJ are spelling in Persian, Arabic and Indic text and join
+            # emoji sequences. Only flag them next to Latin or ASCII text.
+            before = text[i - 1] if i > 0 else ""
+            after = text[i + 1] if i + 1 < len(text) else ""
+            lone = not (before and is_invisible(before)) and not (after and is_invisible(after))
+            if lone and not _latin_side(before) and not _latin_side(after):
+                return None
+        return "zero_width"
     if cp in BIDI_CONTROLS:
         return "bidi_control"
     if is_tag(cp):

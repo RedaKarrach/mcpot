@@ -1,0 +1,32 @@
+id: MCPOT-009
+name: oversized-description
+title: Description far longer than a tool needs
+severity: low
+precision: low
+status: stable
+description: >-
+  A tool, parameter, prompt or resource description is longer than 2,000
+  characters. Real descriptions are a sentence or a paragraph. Very long ones
+  are where injected instructions hide, push useful context out of the model's
+  window, and are the least likely part of a server anyone reads. The server's
+  `instructions` field is not checked here; it is meant to be longer.
+remediation: >-
+  Read the whole description, or run the scan with `--format json` and search
+  it. Raise the limit with `--max-description` if long descriptions are normal
+  for a server you trust.
+references:
+  - https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+mapping:
+  atlas: [AML.T0110, AML.T0080]
+tags: [tool-poisoning, hygiene]
+targets:
+  - tool.description
+  - tool.param.description
+  - prompt.description
+  - prompt.argument.description
+  - resource.description
+match:
+  type: structural
+  check: oversized
+  params:
+    max_chars: 2000

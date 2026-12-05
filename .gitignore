@@ -13,8 +13,8 @@ dist/
 .coverage
 htmlcov/
 
-# Local trap data and secrets
-data/
+# Local trap data and secrets (root only: tests/data/ holds vendored schemas)
+/data/
 *.db
 *.sqlite3
 *.sqlite3-*

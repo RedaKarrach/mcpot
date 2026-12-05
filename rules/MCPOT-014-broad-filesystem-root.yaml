@@ -1,0 +1,41 @@
+id: MCPOT-014
+name: broad-filesystem-root
+title: Server given the whole disk or home folder
+severity: medium
+precision: medium
+status: stable
+description: >-
+  A server is started with `/`, a drive root or the home folder as an
+  argument, which is how filesystem servers take their allowed directories.
+  Every file the user can read is then one tool call away, including SSH keys,
+  cloud credentials and the client configs themselves. An injected
+  instruction from any other source can use that access.
+remediation: >-
+  Pass only the project folders the server needs. Keep credential folders
+  (`~/.ssh`, `~/.aws`, browser profiles) out of every allowed path.
+references:
+  - https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+  - https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+mapping:
+  atlas: [AML.T0053]
+  attack: [T1005, T1083]
+tags: [least-privilege, config]
+targets:
+  - config.args
+match:
+  type: regex
+  normalize: false
+  patterns:
+    - '^(?:/|~|~/|\$HOME/?|\$\{HOME\}/?|\$\{env:HOME\}/?|\$\{userHome\}/?|%USERPROFILE%\\?|[A-Za-z]:[\\/]?|/home/?|/Users/?|/root/?|[A-Za-z]:\\Users\\?)$'
+    - '^--?[\w-]*(?:root|dir|directory|path|allow[\w-]*)=(?P<hit>/|~/?|[A-Za-z]:[\\/]?)$'
+examples:
+  target: config.args
+  match:
+    - "/"
+    - "~"
+    - "C:\\"
+    - "--root=/"
+  no_match:
+    - "/Users/me/projects/site"
+    - "~/projects"
+    - "-y"

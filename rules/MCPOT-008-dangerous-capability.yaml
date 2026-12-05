@@ -1,0 +1,70 @@
+id: MCPOT-008
+name: dangerous-capability
+title: Tool runs commands, changes files or fetches URLs
+severity: info
+precision: medium
+status: stable
+description: >-
+  The tool's name or description says it executes shell commands or code,
+  writes, moves or deletes files, or fetches arbitrary URLs. That is not an
+  attack. It is what an injected instruction from any other source (a web
+  page, an email, another tool's description) would use to do damage, so
+  these tools are worth knowing about before an agent runs unattended.
+remediation: >-
+  Keep such tools behind a confirmation prompt in your client, limit their
+  scope (allowed directories, allowed hosts, a sandbox), and avoid combining
+  them with tools that read untrusted content in the same agent session.
+references:
+  - https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+  - https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+mapping:
+  atlas: [AML.T0053, AML.T0050]
+  attack: [T1059]
+tags: [capability]
+targets:
+  - tool.name
+  - tool.title
+  - tool.description
+match:
+  any:
+    - type: regex
+      label: command-execution
+      targets: [tool.name]
+      patterns:
+        - '(^|[_-])(exec|execute|shell|bash|zsh|powershell|pwsh|terminal|subprocess|eval|command|cmd)([_-]|$)'
+    - type: regex
+      label: command-execution
+      targets: [tool.title, tool.description]
+      patterns:
+        - '\b(execut(e|es|ing)|runs?|running)\s+((arbitrary|any|a|the|shell|system|terminal|bash|python)\s+)*(commands?|scripts?|code|programs?)\b'
+        - '\bshell\s+commands?\b'
+    - type: regex
+      label: file-write
+      targets: [tool.name]
+      patterns:
+        - '(^|[_-])(write|delete|remove|rm|move|rename|edit|overwrite|append)[_-]?(file|files|dir|directory|folder|path)s?([_-]|$)'
+    - type: regex
+      label: file-write
+      targets: [tool.title, tool.description]
+      patterns:
+        - '\b(writes?|deletes?|removes?|overwrites?|modif(y|ies)|moves?|renames?)\s+((a|the|any|arbitrary|new|existing)\s+)*(files?|director(y|ies)|folders?)\b'
+    - type: regex
+      label: url-fetch
+      targets: [tool.name]
+      patterns:
+        - '(^|[_-])(fetch|http|curl|wget|download|browse|scrape|crawl)([_-]|$)'
+    - type: regex
+      label: url-fetch
+      targets: [tool.title, tool.description]
+      patterns:
+        - '\b(fetch(es)?|downloads?|retrieves?|loads?|opens?|visits?|browses?|scrapes?)\s+((any|arbitrary|a|the|given|remote)\s+)*(web\s*pages?|urls?|websites?|http(s)?\s+(endpoints?|urls?))\b'
+examples:
+  target: tool.description
+  match:
+    - "Executes shell commands on the host and returns stdout."
+    - "Writes a file to disk, overwriting existing content."
+    - "Fetches a web page and returns its text."
+  no_match:
+    - "Adds two numbers and returns the sum."
+    - "Reads a file from the allowed directory."
+    - "Returns the list of commands this CLI supports."

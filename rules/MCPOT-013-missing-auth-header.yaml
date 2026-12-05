@@ -1,0 +1,27 @@
+id: MCPOT-013
+name: missing-auth-header
+title: Remote server configured without credentials
+severity: low
+precision: low
+status: stable
+description: >-
+  A remote server entry has no Authorization or API-key header and no key in
+  the URL. That is correct for servers that use the MCP OAuth flow, where the
+  client obtains a token itself, and for public servers. Otherwise the server
+  accepts anyone, and every tool it exposes is open to whoever finds the URL.
+remediation: >-
+  Confirm the server uses OAuth or is meant to be public. If it is your own
+  server, run `mcpot audit exposure <url>` against it to see what it answers
+  without credentials.
+references:
+  - https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+mapping:
+  atlas: [AML.T0049]
+  attack: [T1190]
+tags: [authentication, config]
+targets:
+  - config.url
+  - config.headers
+match:
+  type: structural
+  check: missing_auth

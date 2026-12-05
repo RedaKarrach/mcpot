@@ -12,23 +12,14 @@ from typing import Annotated
 
 import typer
 from rich import box
-from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
 from mcpot import __version__
-from mcpot.engine import RuleLoadError, RuleSet, Severity, load_rules, run_examples
-
-SEVERITY_STYLE: dict[Severity, str] = {
-    Severity.CRITICAL: "bold #FF4D4F",
-    Severity.HIGH: "bold #FF8A3D",
-    Severity.MEDIUM: "#F5C542",
-    Severity.LOW: "#4DA3FF",
-    Severity.INFO: "#C9D1D9",
-}
-
-console = Console(highlight=False)
-err_console = Console(stderr=True, highlight=False)
+from mcpot.audit.commands import audit_app, lock
+from mcpot.audit.report import SEVERITY_STYLE
+from mcpot.clikit import console, load_rules_or_exit
+from mcpot.engine import RuleSet, run_examples
 
 app = typer.Typer(
     name="mcpot",
@@ -38,7 +29,9 @@ app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 rules_app = typer.Typer(help="List, validate and manage detection rules.", no_args_is_help=True)
+app.add_typer(audit_app, name="audit")
 app.add_typer(rules_app, name="rules")
+app.command("lock")(lock)
 
 
 def _show_version(value: bool) -> None:
@@ -70,30 +63,8 @@ IncludeCandidates = Annotated[
 ]
 
 
-def _display_path(path: Path) -> str:
-    try:
-        return str(path.resolve().relative_to(Path.cwd()))
-    except ValueError:
-        return str(path)
-
-
 def _load_or_exit(paths: list[Path] | None, include_candidates: bool) -> RuleSet:
-    try:
-        return load_rules(paths or None, include_candidates=include_candidates)
-    except RuleLoadError as exc:
-        for error in exc.errors:
-            err_console.print(
-                Text.assemble(
-                    ("error ", "bold #FF4D4F"),
-                    (_display_path(error.path), "bold"),
-                    "  ",
-                    error.message,
-                ),
-                soft_wrap=True,
-            )
-        noun = "problem" if len(exc.errors) == 1 else "problems"
-        err_console.print(f"{len(exc.errors)} {noun} found")
-        raise typer.Exit(code=1) from None
+    return load_rules_or_exit(paths, include_candidates)
 
 
 @rules_app.command("list")

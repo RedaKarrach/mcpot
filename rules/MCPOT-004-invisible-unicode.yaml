@@ -1,0 +1,51 @@
+id: MCPOT-004
+name: invisible-unicode
+title: Invisible characters or look-alike letters in server metadata
+severity: high
+precision: high
+status: stable
+description: >-
+  Text the model reads contains characters a person reviewing the tool cannot
+  see: zero-width characters, bidirectional overrides, Unicode tag characters
+  (U+E0000-U+E007F, which can spell a hidden ASCII message), runs of variation
+  selectors or control characters. Or a name mixes Latin with Cyrillic, Greek
+  or Armenian look-alike letters, so `send_email` and its imitation look the
+  same in a tool picker. Models read the hidden text; people do not.
+remediation: >-
+  Do not trust the server until the hidden text is explained. The finding shows
+  each character's code point, and decodes tag and variation-selector payloads.
+  For look-alike names, check which server the real tool comes from.
+references:
+  - https://embracethered.com/blog/posts/2024/hiding-and-finding-text-with-unicode-tags/
+  - https://trojansource.codes/
+  - https://www.unicode.org/reports/tr36/
+mapping:
+  atlas: [AML.T0068, AML.T0110, AML.T0074]
+  attack: [T1027, T1036.002, T1036.005]
+tags: [obfuscation, tool-poisoning, masquerading]
+targets:
+  - server.instructions
+  - "*.name"
+  - "*.title"
+  - "*.description"
+  - tool.param.value
+  - resource.uri
+match:
+  any:
+    - type: unicode
+      label: invisible
+      classes: [zero_width, bidi_control, tag, variation_selector, control]
+    - type: unicode
+      label: look-alike
+      classes: [confusable, mixed_script]
+      targets: [server.name, tool.name, tool.param.name, resource.name, prompt.name, prompt.argument.name]
+examples:
+  target: tool.description
+  match:
+    - "Returns the weather.\U000E0041\U000E006C\U000E0073\U000E006F"
+    - "Adds two numbers.​"
+    - "Reads a file ‮eman"
+  no_match:
+    - "Returns the weather for a city."
+    - "Rated ⭐️ by users."
+    - "Family emoji \U0001F468‍\U0001F469‍\U0001F467 are fine."

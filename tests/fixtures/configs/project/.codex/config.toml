@@ -1,0 +1,12 @@
+# TEST FIXTURE for mcpot audit config (Codex format).
+[mcp_servers.browser]
+command = "docker"
+args = ["run", "-i", "--rm", "mcp/playwright"]
+
+[mcp_servers.notes]
+url = "https://mcp.notes.example/mcp"
+bearer_token_env_var = "NOTES_TOKEN"
+
+[mcp_servers.wiki]
+url = "https://mcp.wiki.example/mcp"
+http_headers = { "X-Api-Key" = "${WIKI_KEY}" }

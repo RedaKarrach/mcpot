@@ -1,0 +1,31 @@
+id: MCPOT-007
+name: name-collision
+title: Tool name equals or nearly equals a tool on another server
+severity: medium
+precision: medium
+status: stable
+description: >-
+  Two servers in the same scan expose tools whose names are identical or
+  within two edits of each other after case, separators and look-alike
+  letters are folded (`send_email`, `send-email`, `send_emai1`). The model
+  picks a tool by name and description, so a near-duplicate can take calls
+  meant for the real tool. Short names need an exact match to be reported.
+remediation: >-
+  Check which server each tool comes from and remove the one you did not
+  intend to install. Clients that support it can prefix tool names with the
+  server name.
+references:
+  - https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+  - https://attack.mitre.org/techniques/T1036/005/
+mapping:
+  atlas: [AML.T0074, AML.T0010.005]
+  attack: [T1036.005]
+tags: [masquerading, typosquatting]
+targets:
+  - tool.name
+match:
+  type: structural
+  check: name_collision
+  params:
+    max_distance: 2
+    min_length: 5

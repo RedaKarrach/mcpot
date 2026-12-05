@@ -18,7 +18,7 @@ import shlex
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
-from typing import Any, Final
+from typing import Any, Final, Literal
 from urllib.parse import parse_qsl, urlsplit
 
 from mcpot.engine.items import FieldValue, Item
@@ -41,7 +41,7 @@ from mcpot.engine.text import (
 )
 
 EXTERNAL_CHECKS: Final = frozenset(
-    {"lockfile_drift", "unauthenticated_initialize", "origin_not_validated", "sessionless_listing"}
+    {"lockfile_drift", "unauthenticated_access", "origin_not_validated", "sessionless_listing"}
 )
 PREVIEW_CHARS: Final = 120
 
@@ -373,38 +373,41 @@ def _docker_unpinned(image: str) -> bool:
     return tag in ("", "latest")
 
 
-def unpinned_package(
-    params: NoParams, item: Item, targets: frozenset[str], ctx: ScanContext
-) -> list[Evidence]:
-    if item.kind != "config":
-        return []
+@dataclass(frozen=True)
+class LaunchedPackage:
+    """The package or image a client config entry launches, if it uses a package runner."""
+
+    kind: Literal["npm", "python", "docker"]
+    token: _Token
+
+
+def launched_package(item: Item) -> LaunchedPackage | None:
+    """Find the package spec in ``npx pkg``, ``uvx pkg``, ``docker run img`` and similar."""
     tokens = _tokens(item)
     if not tokens:
-        return []
+        return None
     runner, rest = _runner(tokens[0].text), tokens[1:]
     words = [t.text for t in rest]
-    package: _Token | None = None
-    kind = ""
     if runner in ("pnpm", "yarn", "bun") and words[:1] in (["dlx"], ["x"]):
         runner, rest = "npx", rest[1:]
     elif runner == "uv" and words[:2] == ["tool", "run"]:
         runner, rest = "uvx", rest[2:]
     elif runner in ("pipx", "docker"):
         if words[:1] != ["run"]:
-            return []
+            return None
         rest = rest[1:]
 
     if runner in ("npx", "bunx", "pnpx"):
-        package = _flag_value(rest, frozenset({"-p", "--package"})) or _first_positional(
+        token = _flag_value(rest, frozenset({"-p", "--package"})) or _first_positional(
             rest, _VALUE_FLAGS["npx"]
         )
-        kind = "npm"
-    elif runner in ("uvx", "pipx"):
-        package = _flag_value(rest, frozenset({"--from", "--spec"})) or _first_positional(
+        return LaunchedPackage("npm", token) if token else None
+    if runner in ("uvx", "pipx"):
+        token = _flag_value(rest, frozenset({"--from", "--spec"})) or _first_positional(
             rest, _VALUE_FLAGS[runner if runner == "pipx" else "uvx"]
         )
-        kind = "python"
-    elif runner == "docker":
+        return LaunchedPackage("python", token) if token else None
+    if runner == "docker":
         skip = False
         for token in rest:
             if skip:
@@ -413,17 +416,24 @@ def unpinned_package(
             if token.text.startswith("-"):
                 skip = "=" not in token.text and token.text not in _DOCKER_BOOL_FLAGS
                 continue
-            package, kind = token, "docker"
-            break
+            return LaunchedPackage("docker", token)
+    return None
 
-    if package is None or package.fv.target not in targets:
+
+def unpinned_package(
+    params: NoParams, item: Item, targets: frozenset[str], ctx: ScanContext
+) -> list[Evidence]:
+    if item.kind != "config":
         return []
-    spec = package.text
-    if kind == "npm" and _npm_unpinned(spec):
+    found = launched_package(item)
+    if found is None or found.token.fv.target not in targets:
+        return []
+    package, spec = found.token, found.token.text
+    if found.kind == "npm" and _npm_unpinned(spec):
         detail = f"npm package '{spec}' has no exact version; every launch runs the latest release"
-    elif kind == "python" and _python_unpinned(spec):
+    elif found.kind == "python" and _python_unpinned(spec):
         detail = f"Python package '{spec}' has no pinned version (==x.y.z)"
-    elif kind == "docker" and _docker_unpinned(spec):
+    elif found.kind == "docker" and _docker_unpinned(spec):
         detail = f"image '{spec}' has no tag or digest; it follows :latest"
     else:
         return []
@@ -447,6 +457,8 @@ def missing_auth(
     for fv in item.fields:
         if fv.target == "config.headers" and _AUTH_HEADER.match(fv.field.removeprefix("headers.")):
             return []
+        if fv.target == "config.env" and fv.field.startswith(("oauth.", "auth.")):
+            return []  # an OAuth client registration: the client fetches the token
     out = []
     for fv in item.fields:
         if fv.target != "config.url":
