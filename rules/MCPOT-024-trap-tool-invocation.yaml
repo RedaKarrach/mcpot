@@ -1,0 +1,35 @@
+id: MCPOT-024
+name: trap-tool-invocation
+title: Visitor called a tool on the trap
+severity: info
+precision: high
+status: stable
+description: >-
+  The visitor sent `tools/call`. The trap answers from static fake data, so
+  nothing ran, but the visitor went past discovery and acted. The tool name
+  and arguments are in the event; other trap rules flag arguments that hunt
+  for credentials, deliver payloads or inject.
+remediation: >-
+  Nothing to fix. Read it together with the session's other findings.
+references:
+  - https://atlas.mitre.org/techniques/AML.T0053
+  - https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+mapping:
+  atlas: [AML.T0053]
+tags: [trap, execution]
+targets:
+  - trap.method
+match:
+  type: regex
+  label: tool-call
+  normalize: false
+  ignore_case: false
+  patterns:
+    - '^tools/call$'
+examples:
+  target: trap.method
+  match:
+    - "tools/call"
+  no_match:
+    - "tools/list"
+    - "initialize"

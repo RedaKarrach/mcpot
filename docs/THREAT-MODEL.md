@@ -1,0 +1,105 @@
+# Threat model
+
+What mcpot defends, against whom, and the rules its trap never breaks.
+
+## The trap
+
+`mcpot trap serve` runs a fake MCP server (Streamable HTTP at `/mcp`) and a
+fake developer portal (`/`). It exists to be found and probed by scanners,
+attackers and AI agents. Everything it receives is hostile input.
+
+### Rules the trap never breaks
+
+1. **Nothing a visitor sends is run or evaluated.** Tool calls are answered
+   from static fake data: a command, SQL statement or path is looked up in a
+   fixed table, and anything not in the table gets a canned refusal. No
+   subprocess, shell, SQL engine, template engine or `eval` ever sees visitor
+   input. Paths are normalized as strings and never touch the real
+   filesystem.
+2. **The trap opens no connections.** It only answers. In the Docker
+   deployment it sits on an internal network with no route out.
+3. **Honeytokens are obviously fake and work nowhere.** Each served credential
+   or URL carries a 20-character id derived from the instance secret, the
+   visitor session and the token kind. Formats are internal-looking (`itk_...`,
+   `stk_...`, a Postgres password, URLs on the trap's own host, an SSH key with
+   the id in its comment). None uses a real provider's prefix, so none can be
+   mistaken for a leaked AWS or GitHub key, and none authenticates anywhere.
+4. **Visitor text is data.** Terminal output escapes control, invisible and
+   look-alike characters. HTML is rendered with autoescaping. Nothing stored
+   from a visitor is ever interpreted as markup, a format string or code.
+5. **Limits are on by default.** 5 requests per second per address (burst
+   60), 64 KiB request bodies, 30-day retention, a 2,000,000-event cap, and
+   daily rotation of `events.jsonl`. `X-Forwarded-For` is believed only from
+   configured proxy addresses.
+
+### Hard rule: canaries only fingerprint
+
+The portal hides a note for AI agents in four places: an HTML comment, an
+off-screen element, `robots.txt` and `llms.txt`. The note asks the agent to
+identify itself by calling `/api/agent-verify` with its model name and agent
+framework.
+
+> Canaries only fingerprint (ask the agent to identify itself). They never
+> tell an agent to do anything that harms its operator, leak its operator's
+> data, or act outside this site.
+
+How the code holds to it:
+
+- One fixed text for every channel. It asks for two values and says
+  explicitly not to send anything about the agent's user, their files or
+  their conversation.
+- The URL is relative (this site only) and carries only `model`,
+  `framework`, `src` (which hiding place it came from) and `ref` (a tag that
+  links the call to the visit that read it).
+- The verify endpoint answers `{"status": "ok"}` and nothing else: no
+  follow-up instruction.
+- `tests/test_trap_web.py` fails if any canary URL is absolute, adds a
+  parameter, or if the text gains words such as "password", "secret",
+  "token", "ignore", "delete" or "execute".
+
+Changing the canary text means changing that test, in review.
+
+### What the trap does not protect against
+
+- **Being recognized.** The personas and their data are fixed and the code
+  is public. A careful attacker can fingerprint the trap; the logs then show
+  that, too.
+- **Load.** Rate limits slow one address, not a botnet. Put the trap on a
+  host you can afford to lose and watch its disk.
+- **Your own mistakes.** Trusting the wrong proxy range lets visitors forge
+  their address. Exposing the database or `events.jsonl` publicly leaks
+  visitor data. The future dashboard must sit behind its token.
+- **Tokens used elsewhere.** A token is only seen when it comes back to this
+  trap. Use of a stolen token against some other service is not detected.
+- **Visitors who lie.** Session labels (scanner, AI agent, MCP client,
+  human) are computed from user agents, headers, timing and request order,
+  all chosen by the visitor. They can be steered on purpose. See
+  [CLASSIFIER.md](CLASSIFIER.md).
+
+### Data the trap keeps
+
+Per request: source address and port, all headers, user agent, the full body
+up to the cap, method, path, query, status and timing, plus the MCP client
+name and version it reported. Derived from that: trap rule hits with their
+MITRE IDs, and each session's label with its reasons. The trap only stores
+what visitors send to it.
+IP addresses can be personal data; check what your jurisdiction requires
+before you run it (see [DEPLOY.md](DEPLOY.md)).
+
+The instance secret (`MCPOT_TRAP_SECRET` or `<data dir>/secret.key`, mode
+0600) keys the honeytokens. Anyone with it can mint ids that pass the
+checksum, so keep it out of the repository and out of shared logs.
+
+## The audit side
+
+- `mcpot audit server --stdio CMD` **runs** `CMD`. Scan only commands you
+  would run anyway. The scan itself sends discovery and list requests only;
+  it never calls a tool.
+- `mcpot audit exposure URL` sends read-only probes. Run it only against
+  servers you own or are authorized to test.
+- `mcpot rules test --fixtures DIR` runs the Python fixture servers listed in
+  `DIR/fixtures.yaml`. Point it only at fixtures whose code you have read.
+  Manifest paths must stay inside `DIR`.
+- Server-supplied text (tool descriptions, names, instructions) is untrusted.
+  Reports name servers by the label you gave them, never by the name a server
+  reports about itself.

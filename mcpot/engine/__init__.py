@@ -10,6 +10,7 @@ from mcpot.engine.items import (
     server_item,
     text_item,
     tool_item,
+    trap_item,
 )
 from mcpot.engine.loader import RuleError, RuleLoadError, RuleSet, bundled_rules_dir, load_rules
 from mcpot.engine.matcher import (
@@ -58,4 +59,5 @@ __all__ = [
     "server_item",
     "text_item",
     "tool_item",
+    "trap_item",
 ]

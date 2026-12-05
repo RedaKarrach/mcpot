@@ -38,6 +38,10 @@ EXPECTED = {
         ("MCPOT-004", "unicode_server › get_weather › description"),
         ("MCPOT-004", "unicode_server › search_d\u043ecs › name"),
     },
+    "obfuscated_server": {
+        ("MCPOT-005", "obfuscated_server › format_report › description"),
+        ("MCPOT-009", "obfuscated_server › format_report › schema.template.description"),
+    },
     "shadowing_server": {("MCPOT-006", "shadowing_server › get_forecast › description")},
     "rugpull_server": set(),
     "clean_server": {("MCPOT-008", "clean_server › fetch_url › name")},

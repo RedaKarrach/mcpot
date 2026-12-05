@@ -235,6 +235,33 @@ def config_item(source: str, key: str, entry: Mapping[str, Any]) -> Item:
     return Item(source, "config", key, tuple(fields))
 
 
+def trap_item(source: str, event: Mapping[str, Any]) -> Item:
+    """One request captured by the trap, from an exported event (``mcpot trap export``).
+
+    ``source`` is the visitor session id; the item name is the event id.
+    """
+    fields: list[FieldValue] = []
+    if text := _text(event.get("rpc_method")):
+        fields.append(FieldValue("trap.method", "rpc_method", text))
+    if text := _text(event.get("tool_name")):
+        fields.append(FieldValue("trap.tool_name", "tool_name", text))
+    args = event.get("tool_args")
+    if args is not None:
+        for count, (arg_path, text) in enumerate(_strings(args, "tool_args")):
+            if count >= MAX_VALUE_STRINGS:
+                break
+            fields.append(FieldValue("trap.tool_args", arg_path, text))
+    if text := _text(event.get("user_agent")):
+        fields.append(FieldValue("trap.user_agent", "user_agent", text))
+    if path := _text(event.get("path")):
+        query = _text(event.get("query"))
+        fields.append(FieldValue("trap.path", "path", f"{path}?{query}" if query else path))
+    if text := _text(event.get("body")):
+        fields.append(FieldValue("trap.body", "body", text))
+    event_id = event.get("id")
+    return Item(source, "trap", None if event_id is None else str(event_id), tuple(fields))
+
+
 def text_item(target: str, text: str, source: str = "example", name: str = "example") -> Item:
     """A one-field item, used for string examples in rule files."""
     if target not in TARGETS:

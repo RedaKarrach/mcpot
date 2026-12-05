@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from mcpot.engine.matcher import unicode_runs
 from mcpot.engine.text import (
+    CONFUSABLES,
     MAX_FIELD_CHARS,
     find_spans,
+    is_invisible,
     letter_script,
     levenshtein,
     mask,
@@ -130,3 +133,14 @@ def test_plain_non_latin_text_is_not_confusable() -> None:
         )
         == []
     )
+
+
+def test_ascii_is_a_fixed_point() -> None:
+    """normalize() returns ASCII unchanged without walking it; this is why that is safe."""
+    for code in range(128):
+        ch = chr(code)
+        assert not is_invisible(ch)
+        assert unicodedata.normalize("NFKC", ch) == ch
+        assert ch not in CONFUSABLES
+    view = normalize("plain ascii")
+    assert view.text == "plain ascii" and view.raw_span(0, 5) == (0, 5)

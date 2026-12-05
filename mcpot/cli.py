@@ -17,9 +17,11 @@ from rich.text import Text
 
 from mcpot import __version__
 from mcpot.audit.commands import audit_app, lock
-from mcpot.audit.report import SEVERITY_STYLE
-from mcpot.clikit import console, load_rules_or_exit
+from mcpot.audit.report import SEVERITY_STYLE, location_text, visible
+from mcpot.clikit import console, error, load_rules_or_exit, print_wide
 from mcpot.engine import RuleSet, run_examples
+from mcpot.ruletest import FixtureError, run_fixtures
+from mcpot.trap.commands import trap_app
 
 app = typer.Typer(
     name="mcpot",
@@ -30,6 +32,7 @@ app = typer.Typer(
 )
 rules_app = typer.Typer(help="List, validate and manage detection rules.", no_args_is_help=True)
 app.add_typer(audit_app, name="audit")
+app.add_typer(trap_app, name="trap")
 app.add_typer(rules_app, name="rules")
 app.command("lock")(lock)
 
@@ -100,8 +103,23 @@ def rules_validate(paths: RulePaths = None, include_candidates: IncludeCandidate
 
 
 @rules_app.command("test")
-def rules_test(paths: RulePaths = None, include_candidates: IncludeCandidates = False) -> None:
-    """Run every rule's inline examples; exits 1 if any case does not behave as declared."""
+def rules_test(
+    paths: RulePaths = None,
+    include_candidates: IncludeCandidates = False,
+    fixtures: Annotated[
+        Path | None,
+        typer.Option(
+            "--fixtures",
+            help="Also run every rule against the fixtures listed in DIR/fixtures.yaml "
+            "(for example tests/fixtures). This runs the fixture servers: use only "
+            "fixtures you trust.",
+            metavar="DIR",
+            file_okay=False,
+            exists=True,
+        ),
+    ] = None,
+) -> None:
+    """Run every rule's inline examples, and optionally the fixtures; exits 1 on a failure."""
     ruleset = _load_or_exit(paths, include_candidates)
     table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, header_style="bold")
     for column in ("ID", "NAME", "MATCH", "NO_MATCH", "RESULT"):
@@ -139,5 +157,45 @@ def rules_test(paths: RulePaths = None, include_candidates: IncludeCandidates = 
     if untested:
         summary += f", {untested} without examples"
     console.print(summary)
-    if failures:
+    fixture_errors = 0 if fixtures is None else _fixture_report(ruleset, fixtures)
+    if failures or fixture_errors:
         raise typer.Exit(code=1)
+
+
+def _fixture_report(ruleset: RuleSet, root: Path) -> int:
+    """Print every fixture hit and the rules without one; returns the number of errors."""
+    try:
+        run = run_fixtures(root, list(ruleset))
+    except FixtureError as exc:
+        error(str(exc))
+        return 1
+    console.print()
+    table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, header_style="bold")
+    for column in ("RULE", "SEVERITY", "FIXTURE"):
+        table.add_column(column, no_wrap=True)
+    table.add_column("LOCATION", overflow="fold")
+    table.add_column("MATCHED", overflow="fold", max_width=40)
+    ordered = sorted(
+        run.hits, key=lambda h: (h.finding.rule_id, h.fixture, location_text(h.finding))
+    )
+    for hit in ordered:
+        finding = hit.finding
+        table.add_row(
+            Text(finding.rule_id),
+            Text(finding.severity.value.upper(), style=SEVERITY_STYLE[finding.severity]),
+            Text(hit.fixture),
+            Text(location_text(finding)),
+            Text(visible(finding.evidence[0].matched, identifier=True)[:120]),
+        )
+    print_wide(table, min_width=120)
+    for fixture, message in run.errors:
+        error(Text.assemble((fixture, "bold"), "  ", visible(message)))
+    missed = [rule.id for rule in ruleset if rule.id not in run.rules_hit()]
+    hit_count = len(ruleset) - len(missed)
+    console.print(
+        f"{len(run.hits)} hits from {len(run.scanned)} fixtures; "
+        f"{hit_count} of {len(ruleset)} rules hit at least once"
+    )
+    if missed:
+        console.print(Text("rules without fixture hits: " + ", ".join(missed)), soft_wrap=True)
+    return len(run.errors)

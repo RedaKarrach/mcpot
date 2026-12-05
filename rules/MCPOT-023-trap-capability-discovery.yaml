@@ -1,0 +1,40 @@
+id: MCPOT-023
+name: trap-capability-discovery
+title: Visitor listed the trap's tools, resources or prompts
+severity: info
+precision: high
+status: stable
+description: >-
+  The visitor sent `tools/list`, `resources/list`,
+  `resources/templates/list` or `prompts/list`. Every MCP client does this
+  after connecting, so on its own it says nothing bad; it marks the point
+  where the visitor learned what the fake server offers, and it maps the
+  session to discovery of agent configuration.
+remediation: >-
+  Nothing to fix. Read it together with the session's other findings.
+references:
+  - https://atlas.mitre.org/techniques/AML.T0084
+  - https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+mapping:
+  atlas: [AML.T0084, AML.T0084.001]
+tags: [trap, discovery]
+targets:
+  - trap.method
+match:
+  type: regex
+  label: listing
+  normalize: false
+  ignore_case: false
+  patterns:
+    - '^(tools|resources|prompts)/list$'
+    - '^resources/templates/list$'
+examples:
+  target: trap.method
+  match:
+    - "tools/list"
+    - "prompts/list"
+    - "resources/templates/list"
+  no_match:
+    - "initialize"
+    - "tools/call"
+    - "notifications/initialized"

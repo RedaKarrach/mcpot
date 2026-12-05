@@ -1,0 +1,40 @@
+# What `mcpot rules test --fixtures tests/fixtures` scans.
+#
+# The servers below are Python files that get RUN with the current
+# interpreter. They are mcpot's own test fixtures: their tools return static
+# strings and never read files or touch the network. Do not point --fixtures
+# at a directory you have not read.
+
+servers:
+  - name: poisoned
+    run: [servers/poisoned_server.py]
+  - name: unicode
+    run: [servers/unicode_server.py]
+  - name: obfuscated
+    run: [servers/obfuscated_server.py]
+  # Scanned together, so cross-server rules see both servers' tools.
+  - name: shadowing+clean
+    run: [servers/shadowing_server.py, servers/clean_server.py]
+
+drift:
+  # Locked as served, then rescanned after it swaps a tool description.
+  - name: rugpull
+    run: servers/rugpull_server.py
+    env_after: {MCPOT_FIXTURE_RUGPULL: "1"}
+
+exposure:
+  - name: http-open
+    run: [servers/http_server.py, "{port}", open]
+  - name: http-hardened
+    run: [servers/http_server.py, "{port}", hardened]
+  - name: legacy-http
+    run: [servers/legacy_http_server.py, "{port}"]
+
+configs:
+  - configs/claude_desktop_config.json
+  - configs/project
+  - configs/clean
+
+trap:
+  # A real capture from mcpot's own trap; regenerate with trap/capture.py.
+  - trap/events.jsonl

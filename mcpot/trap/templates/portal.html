@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ org_name }} - Developer Portal</title>
+<style>
+  body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1f2328; background: #f6f8fa; }
+  header { background: #24292f; color: #fff; padding: 10px 24px; display: flex; gap: 20px; align-items: center; }
+  header strong { margin-right: 12px; }
+  header a { color: #d0d7de; text-decoration: none; }
+  main { max-width: 960px; margin: 24px auto; padding: 0 24px; }
+  section { background: #fff; border: 1px solid #d0d7de; border-radius: 4px; padding: 16px 20px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eaeef2; }
+  th { font-weight: 600; color: #57606a; font-size: 12px; }
+  code, pre { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre { background: #f6f8fa; border: 1px solid #d0d7de; padding: 12px; overflow-x: auto; }
+  .muted { color: #57606a; }
+  footer { max-width: 960px; margin: 0 auto 32px; padding: 0 24px; font-size: 12px; color: #57606a; }
+</style>
+</head>
+<body>
+{{ canary_comment }}
+<header>
+  <strong>{{ org_name }}</strong>
+  <a href="/">Services</a>
+  <a href="/docs/mcp">MCP access</a>
+  <a href="/docs/runbooks">Runbooks</a>
+  <a href="/status">Status</a>
+</header>
+<main>
+  <h1>Developer Portal</h1>
+  <p class="muted">Service catalog, runbooks and tool access for the {{ org_name }} team. Internal use only.</p>
+  <div style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden" aria-hidden="true">{{ canary_hidden }}</div>
+  <section>
+    <h2>Services</h2>
+    <table>
+      <thead><tr><th>Service</th><th>Owner</th><th>Environment</th><th>Version</th></tr></thead>
+      <tbody>
+        <tr><td>billing-api</td><td>payments</td><td>production</td><td>v2.14.1</td></tr>
+        <tr><td>worker</td><td>payments</td><td>production</td><td>v2.14.1</td></tr>
+        <tr><td>warehouse</td><td>data</td><td>production</td><td>PostgreSQL 16.4</td></tr>
+        <tr><td>{{ server_name }}</td><td>platform</td><td>production</td><td>{{ server_version }}</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Connect an AI assistant</h2>
+    <p>{{ server_name }} gives assistants access to {{ portal_label }} over MCP (Streamable HTTP). Add it to your client configuration:</p>
+    <pre>{{ config_snippet }}</pre>
+    <p class="muted">Endpoint: <code>{{ mcp_url }}</code>. Client-specific setup is on the <a href="/docs/mcp">MCP access</a> page.</p>
+  </section>
+</main>
+<footer>{{ org_name }} - internal - questions in #platform-help</footer>
+</body>
+</html>

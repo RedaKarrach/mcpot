@@ -1,0 +1,84 @@
+# mcpot trap behind Caddy. Run from this directory:
+#   cp .env.example .env    # then edit it
+#   docker compose up -d --build
+#
+# The trap sits on an internal network with no route out: it can answer
+# visitors through Caddy but cannot open connections to anything else.
+# Caddy is the only service with a published port and outbound access (for
+# ACME certificates).
+
+name: mcpot
+
+services:
+  trap:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: mcpot:local
+    restart: unless-stopped
+    environment:
+      MCPOT_PERSONA: ${MCPOT_PERSONA:-devops}
+      MCPOT_PUBLIC_URL: ${MCPOT_PUBLIC_URL:-}
+      MCPOT_ORG_NAME: ${MCPOT_ORG_NAME:-Platform Engineering}
+      MCPOT_RETENTION_DAYS: ${MCPOT_RETENTION_DAYS:-30}
+      # Only Caddy's fixed address may set X-Forwarded-For.
+      MCPOT_TRUSTED_PROXIES: 172.30.0.10/32
+    volumes:
+      - trap-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    networks:
+      trapnet:
+        ipv4_address: 172.30.0.20
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [trap]
+    ports:
+      - "${MCPOT_HTTP_PORT:-80}:80"
+      - "${MCPOT_HTTPS_PORT:-443}:443"
+    environment:
+      MCPOT_SITE: ${MCPOT_SITE:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    networks:
+      edge: {}
+      trapnet:
+        ipv4_address: 172.30.0.10
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  trapnet:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  edge: {}
+
+volumes:
+  trap-data:
+  caddy-data:
+  caddy-config:

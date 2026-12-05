@@ -1,0 +1,76 @@
+id: MCPOT-022
+name: trap-wordlist-probe
+title: Visitor requested a path from a scanner wordlist
+severity: low
+precision: high
+status: stable
+description: >-
+  The trap received a request for a path that only wordlist scanners ask
+  for: exposed version-control folders, secrets files, admin consoles of
+  common products, debug endpoints and backup archives. The trap serves
+  none of them. One such request is internet background noise; many from
+  one session mean a scanner.
+remediation: >-
+  Nothing on the trap needs fixing. Make sure your real services return 404
+  for these paths and never serve version-control folders or backups.
+references:
+  - https://attack.mitre.org/techniques/T1595/003/
+  - https://atlas.mitre.org/techniques/AML.T0006
+mapping:
+  atlas: [AML.T0006]
+  attack: [T1595.003]
+tags: [trap, reconnaissance]
+targets:
+  - trap.path
+match:
+  any:
+    - type: regex
+      label: vcs-and-secrets
+      patterns:
+        - '(?<![\w.])\.(git|svn|hg|bzr)/'
+        - '(?<![\w.])\.(env|htpasswd|htaccess|DS_Store)(?![\w-])'
+        - '(?<![\w.])\.(aws|ssh|docker|kube)/'
+        - '/(\.vscode/)?s?ftp-config\.json\b'
+        - '/(docker-compose|compose)\.ya?ml$'
+    - type: regex
+      label: cms-and-admin
+      patterns:
+        - '/(wp-login\.php|wp-admin/|xmlrpc\.php|wp-config\.php|wp-includes/|wp-content/plugins/)'
+        - '/(phpmyadmin|pma|myadmin|adminer)(/|\.php|$)'
+        - '/(phpinfo|info|test|i)\.php\b'
+        - '/vendor/phpunit/'
+        - '/(manager/html|jenkins/|solr/admin|geoserver/|druid/index\.html)'
+    - type: regex
+      label: debug-endpoints
+      patterns:
+        - '/actuator(/|$|\?)'
+        - '/server-status\b'
+        - '/(_profiler|telescope/requests|debug/pprof|debug/default/view)'
+        - '/(console|_ignition/execute-solution)\b'
+    - type: regex
+      label: device-and-vpn
+      patterns:
+        - '/(HNAP1|boaform/|cgi-bin/)'
+        - '/(owa/|ecp/|autodiscover/autodiscover\.xml)'
+        - '/(remote/login|global-protect/login\.esp|dana-na/)'
+    - type: regex
+      label: backups
+      patterns:
+        - '/(backup|backups|db|database|dump|site|www|wwwroot)\.(sql|zip|tar|tar\.gz|tgz|rar|7z|bak)$'
+        - '\.(sql|bak|old|swp)$'
+examples:
+  target: trap.path
+  match:
+    - "/.git/config"
+    - "/.env"
+    - "/wp-login.php"
+    - "/actuator/env"
+    - "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php"
+    - "/backup.zip"
+  no_match:
+    - "/"
+    - "/mcp"
+    - "/docs/mcp"
+    - "/robots.txt"
+    - "/api/internal/v1/health"
+    - "/.well-known/oauth-protected-resource"

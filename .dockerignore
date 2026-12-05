@@ -1,0 +1,10 @@
+# The image only needs pyproject.toml, README.md, LICENSE, mcpot/ and rules/.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!mcpot/
+!rules/
+rules/candidates/
+**/__pycache__/
+**/*.py[cod]

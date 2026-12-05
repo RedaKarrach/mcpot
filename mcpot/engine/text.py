@@ -133,7 +133,19 @@ class NormalizedText:
 
 
 def normalize(raw: str) -> NormalizedText:
-    """NFKC per character, invisible characters dropped, look-alike letters folded to Latin."""
+    """NFKC per character, invisible characters dropped, look-alike letters folded to Latin.
+
+    ASCII is returned as is: no ASCII character is invisible, changed by NFKC
+    or a look-alike (``test_ascii_is_a_fixed_point`` checks this). Other text
+    is cached, because every matcher leaf normalizes the same fields again.
+    """
+    if raw.isascii():
+        return NormalizedText(raw, None)
+    return _normalize(raw)
+
+
+@lru_cache(maxsize=16)
+def _normalize(raw: str) -> NormalizedText:
     chars: list[str] = []
     index: list[int] = []
     for position, ch in enumerate(raw):

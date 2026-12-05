@@ -2,8 +2,10 @@
 
 A rule is one YAML file in `rules/`, named `<id>-<name>.yaml`. The audit
 module evaluates rules against MCP servers and client configs. The trap
-writes candidate rules to `rules/candidates/`, and they stay there until a
-person promotes them. Validate rules with `mcpot rules validate`.
+evaluates every rule with a `trap.*` target against each request it
+records (MCPOT-019 to MCPOT-024 are bundled), and writes candidate rules to
+`rules/candidates/`, where they stay until a person promotes them. Validate
+rules with `mcpot rules validate`.
 
 `rules/MCPOT-001-hidden-instructions.yaml` is a complete example.
 
@@ -48,6 +50,19 @@ that starts with `*`; unquoted, YAML reads it as an alias.
 
 `tool.param.*` walks `inputSchema` and `outputSchema` at any depth.
 `tool.param.value` covers `default`, `enum`, `const` and `examples` values.
+
+A trap request is one event from `mcpot trap export` (or `events.jsonl`).
+`trap.method` is the JSON-RPC method, `trap.tool_name` the tool a
+`tools/call` asked for, and `trap.tool_args` every string inside its
+arguments, with a field path such as `tool_args.command` or
+`tool_args.opts.env[0]`. `trap.path` includes the query string, and
+`trap.body` is the raw body as text. The item's source is the visitor
+session id and its name the event id.
+
+The bundled trap rules leave `trap.body` alone: for MCP requests it repeats
+the tool arguments, which `trap.tool_args` already covers with a precise
+field path. After changing a trap rule, `mcpot trap classify --rescan`
+applies it to the events already stored.
 
 ## Conditions
 
@@ -226,6 +241,28 @@ examples:
   no_match:
     - "Adds two numbers and returns the sum."
 ```
+
+## Testing rules against fixtures
+
+`mcpot rules test` runs every rule's inline examples. With `--fixtures DIR`
+it also runs every rule against the fixtures listed in `DIR/fixtures.yaml`,
+prints each hit (rule, severity, fixture, location, matched text) and names
+the rules that hit nothing:
+
+```
+mcpot rules test --fixtures tests/fixtures
+```
+
+The manifest has five sections: `servers` (groups of stdio fixture servers,
+scanned together so cross-server rules see every tool in the group), `drift`
+(a server locked, then rescanned with `env_after` set), `exposure` (HTTP
+fixtures started on a free local port, `{port}` in `run`), `configs` (config
+files or project folders) and `trap` (event exports). Every path must stay
+inside `DIR`.
+
+This runs the fixture servers with the current Python interpreter. Point
+`--fixtures` only at a directory whose code you have read. The test suite
+checks that every bundled rule hits at least one of mcpot's own fixtures.
 
 ## What the loader checks
 

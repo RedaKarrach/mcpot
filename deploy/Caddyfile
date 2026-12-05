@@ -1,0 +1,32 @@
+# Caddy in front of the mcpot trap.
+#
+# MCPOT_SITE is the site address. The default ":80" serves plain HTTP on any
+# host name, for local testing. Set it to a domain name (trap.example.org) and
+# Caddy obtains and renews a TLS certificate for it; ports 80 and 443 must be
+# reachable from the internet for that.
+
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 5s
+			read_body 10s
+			write 30s
+			idle 60s
+		}
+	}
+}
+
+{$MCPOT_SITE::80} {
+	# The trap caps bodies itself (64 KiB by default) and records the attempt;
+	# this outer cap only stops very large uploads before they reach it.
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy trap:8080 {
+		# Caddy replaces any X-Forwarded-For sent by the visitor with the real
+		# client address, which the trap trusts from this proxy only.
+		# Keep one Server header (Caddy's), as a real deployment would show.
+		header_down -Server
+	}
+}
