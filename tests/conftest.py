@@ -1,12 +1,20 @@
 from __future__ import annotations
 
 import copy
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+
+# The CLI tests compare plain text. Rich treats any non-empty FORCE_COLOR (even
+# "0") or TTY_COMPATIBLE=1 as a terminal and writes colour codes into the
+# captured output. The CLI builds its consoles when mcpot.clikit is imported,
+# so clear both here, before any test module imports mcpot.
+for _name in ("FORCE_COLOR", "TTY_COMPATIBLE"):
+    os.environ.pop(_name, None)
 
 BASE_RULE: dict[str, Any] = {
     "id": "MCPOT-900",
