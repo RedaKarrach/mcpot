@@ -26,6 +26,8 @@ from mcpot.engine.loader import (
     RULE_SUFFIXES,
     RuleError,
     RuleLoadError,
+    bundled_rules_dir,
+    load_rules,
     parse_rule_file,
     read_rule_data,
     validate_rule_data,
@@ -53,6 +55,7 @@ RULE_KEYS: Final = (
     "provenance",
 )
 DOCUMENTATION_NETS: Final = ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")
+CLI: Final = "the CLI"
 
 _CANDIDATE_ID = re.compile(r"MCPOT-C-([0-9a-f]{8})", re.IGNORECASE)
 _RULE_ID = re.compile(r"MCPOT-(\d{3})")
@@ -248,6 +251,20 @@ class Promotion:
     removed: Path
 
 
+def reviewed_rules(rules_dir: Path) -> list[Rule]:
+    """The bundled rules, and the reviewed rules in ``rules_dir`` when it is another folder.
+
+    A rule in ``rules_dir`` replaces the bundled rule with the same id, so a
+    folder that holds a copy of the bundled rules works too. Raises
+    :class:`RuleLoadError` if either folder has an invalid rule.
+    """
+    bundled = bundled_rules_dir()
+    merged = {rule.id: rule for rule in load_rules([bundled])}
+    if rules_dir.is_dir() and rules_dir.resolve() != bundled.resolve():
+        merged.update((rule.id, rule) for rule in load_rules([rules_dir]))
+    return sorted(merged.values(), key=lambda rule: rule.id)
+
+
 def promote(
     rules_dir: Path,
     candidate_id: str,
@@ -260,13 +277,15 @@ def promote(
     precision: Precision | None = None,
     status: RuleStatus = RuleStatus.EXPERIMENTAL,
     rule_id: str | None = None,
+    via: str = CLI,
 ) -> Promotion:
     """Move a candidate to ``rules_dir`` as a reviewed rule with an MCPOT-nnn id.
 
     ``reviewed`` is every reviewed rule the new one must not clash with (the
     bundled rules and those in ``rules_dir``). The candidate's provenance is
     kept. The new file is written and validated before the candidate file is
-    removed, so a failure never loses the candidate.
+    removed, so a failure never loses the candidate. ``via`` names what made the
+    change in the file's header comment (the CLI or the dashboard).
     """
     if status is RuleStatus.CANDIDATE:
         raise CandidateError("promote to stable or experimental, not candidate")
@@ -321,7 +340,8 @@ def promote(
         rule = validate_rule_data(destination, ordered)
     except RuleLoadError as exc:
         raise CandidateError(str(exc)) from None
-    header = f"# Promoted from {cid} with `mcpot rules promote` on {today.isoformat()}.\n"
+    tool = "`mcpot rules promote`" if via == CLI else via
+    header = f"# Promoted from {cid} with {tool} on {today.isoformat()}.\n"
     with destination.open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(header + dump_rule(ordered))
     try:
@@ -333,7 +353,9 @@ def promote(
     return Promotion(cid, rule, destination, source)
 
 
-def reject(rules_dir: Path, candidate_id: str, *, today: date, reason: str = "") -> Path:
+def reject(
+    rules_dir: Path, candidate_id: str, *, today: date, reason: str = "", via: str = CLI
+) -> Path:
     """Move a candidate to ``candidates/rejected/``.
 
     ``mcpot rules extract`` reads rejected candidates and skips payloads they
@@ -343,7 +365,8 @@ def reject(rules_dir: Path, candidate_id: str, *, today: date, reason: str = "")
     folder = source.parent / REJECTED_DIR
     folder.mkdir(exist_ok=True)
     destination = folder / source.name
-    note = f"# Rejected with `mcpot rules reject` on {today.isoformat()}"
+    tool = "`mcpot rules reject`" if via == CLI else via
+    note = f"# Rejected with {tool} on {today.isoformat()}"
     if reason.strip():
         note += ": " + " ".join(reason.split())[:200]
     text = source.read_text(encoding="utf-8")

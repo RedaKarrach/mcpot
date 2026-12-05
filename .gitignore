@@ -25,3 +25,6 @@ htmlcov/
 rules/candidates/*.yaml
 rules/candidates/*.yml
 rules/candidates/rejected/
+
+# Audit reports dropped in for the Docker dashboard.
+deploy/reports/*.json

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Rule review{% endblock %}
+{% block crumbs %}<span class="sep">/</span><span aria-current="page">Rule review</span>{% endblock %}
+{% block main %}
+<div class="page-header">
+  <div>
+    <h1>Rule review</h1>
+    <p class="subtitle">{{ sets.candidates|length }} {{ 'candidate' if sets.candidates|length == 1 else 'candidates' }} waiting for review in <code>{{ settings.rules_dir }}/candidates/</code></p>
+  </div>
+</div>
+
+{% if flash and flash[0] == 'promoted' %}
+<div class="callout" role="status">{{ m.icon('check') }}<div>Promoted <span class="mono">{{ flash[1] }}</span> as <a class="mono" href="{{ url('/sessions', range_params, rule=flash[2]) }}">{{ flash[2] }}</a>. The audit loads it from <code>{{ settings.rules_dir }}</code> with <code>--rules-dir</code>; the trap picks it up on its next start.</div></div>
+{% elif flash and flash[0] == 'rejected' %}
+<div class="callout" role="status">{{ m.icon('info') }}<div>Rejected <span class="mono">{{ flash[1] }}</span>. The file is now in <code>{{ settings.rules_dir }}/candidates/rejected/</code>, and <code>mcpot rules extract</code> will not suggest the same pattern again.</div></div>
+{% endif %}
+
+{% if sets.errors %}
+<div class="callout callout-danger" role="alert">{{ m.icon('alert') }}<div>Some rule files do not load:<ul>{% for e in sets.errors %}<li class="mono">{{ vis(e) }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+
+<section class="panel">
+  {{ m.panel_header('Candidates', 'Written by mcpot rules extract, newest evidence first') }}
+  {% if sets.candidates %}
+  <table class="sticky" data-nav>
+    <thead>
+      <tr><th>Candidate</th><th>Source</th><th>Pattern</th><th>Suggested severity</th><th class="num">Events</th><th class="num">Sessions</th><th>First seen</th><th>Last seen</th><th>File</th></tr>
+    </thead>
+    <tbody>
+      {% for c in sets.candidates %}
+      {% set prov = c.rule.provenance if c.rule else none %}
+      <tr data-href="/rules/{{ c.id }}">
+        <td><a class="mono" href="/rules/{{ c.id }}">{{ c.id }}</a></td>
+        <td>{{ c.source }}</td>
+        <td class="mono cell-clip" title="{{ vis(c.pattern) }}">{{ vis(c.pattern) or '-' }}</td>
+        <td>{% if c.rule %}{{ m.sev(c.rule.severity.value) }}{% else %}<span class="dash">-</span>{% endif %}</td>
+        <td class="num">{{ (prov.events or prov.event_ids|length) if prov else '-' }}</td>
+        <td class="num">{{ prov.sessions if prov else '-' }}</td>
+        <td class="muted">{{ utc(prov.first_seen.timestamp(), False) if prov else '-' }}</td>
+        <td class="muted">{{ utc(prov.last_seen.timestamp(), False) if prov else '-' }}</td>
+        <td class="mono cell-clip" title="{{ c.path }}">{{ c.path.name }}{% if c.edited %} <span class="pill">edited</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><p class="empty-title">No candidate rules</p><p>Nothing in <code>{{ settings.rules_dir }}/candidates/</code>. Run <code>mcpot rules extract --rules-dir {{ settings.rules_dir }}</code> after the trap has captured tool-call arguments or probe paths that repeat across at least two sessions.</p></div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  {{ m.panel_header('Promoted from the trap', 'Reviewed rules that keep their provenance') }}
+  {% if sets.promoted %}
+  <table>
+    <thead><tr><th>Rule</th><th>Title</th><th>Severity</th><th>Status</th><th>ATLAS / ATT&amp;CK</th><th class="num">Events</th><th>Last seen</th></tr></thead>
+    <tbody>
+      {% for r in sets.promoted %}
+      <tr>
+        <td><a class="mono" href="{{ url('/sessions', range_params, rule=r.id) }}">{{ r.id }}</a></td>
+        <td class="cell-clip" title="{{ r.title }}">{{ r.title }}</td>
+        <td>{{ m.sev(r.severity.value) }}</td>
+        <td><span class="pill">{{ r.status.value }}</span></td>
+        <td>{{ m.tids(r.mapping.atlas + r.mapping.attack) }}</td>
+        <td class="num">{{ r.provenance.events or r.provenance.event_ids|length }}</td>
+        <td class="muted">{{ utc(r.provenance.last_seen.timestamp(), False) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><p>No rule has been promoted from a trap candidate yet.</p></div>
+  {% endif %}
+  <div class="panel-footer">{{ sets.rejected }} rejected {{ 'candidate' if sets.rejected == 1 else 'candidates' }} in <code>{{ settings.rules_dir }}/candidates/rejected/</code>.</div>
+</section>
+{% endblock %}

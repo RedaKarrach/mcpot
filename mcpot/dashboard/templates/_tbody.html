@@ -1,0 +1,23 @@
+{# The session table body. Rendered in the page and alone for the live refresh. #}
+{% import "_macros.html" as m with context %}
+<tbody>
+{% for s in result.rows %}
+  {% set client = s.client_name ~ (' ' ~ s.client_version if s.client_version else '') if s.client_name else s.user_agent %}
+  <tr data-href="/sessions/{{ s.id }}">
+    <td><a class="mono" href="/sessions/{{ s.id }}" title="first seen {{ utc(s.first_seen) }}, last seen {{ utc(s.last_seen) }} UTC">{{ short_time(s.last_seen) }}</a></td>
+    <td><a class="mono" href="{{ url('/sessions', query, ip=s.source_ip, page=None, partial=None) }}">{{ vis(s.source_ip, True) }}</a></td>
+    <td>{{ m.cls(s.label) }}</td>
+    <td class="num">{{ m.confidence(s.confidence) }}</td>
+    <td title="{{ vis(s.user_agent) }}">{{ vis(client) or '-' }}</td>
+    <td class="num">{{ s.tool_calls or '-' }}</td>
+    <td>{% if s.canary_hits or s.token_hits %}<span class="deception">{% if s.canary_hits %}<span class="flag flag-canary" title="{{ s.canary_hits }} canary page {{ 'hit' if s.canary_hits == 1 else 'hits' }}">Canary {{ s.canary_hits }}</span>{% endif %}{% if s.token_hits %}<span class="flag flag-reuse" title="{{ s.token_hits }} {{ 'request' if s.token_hits == 1 else 'requests' }} carried a honeytoken served to another session">Reuse {{ s.token_hits }}</span>{% endif %}</span>{% else %}<span class="dash">-</span>{% endif %}</td>
+    <td>{% if s.severity %}{{ m.sev(s.severity) }}{% else %}<span class="dash">-</span>{% endif %}</td>
+    <td title="{{ s.rules|join(' ') }}">{% if s.rules %}<a class="mono" href="{{ url('/sessions', query, rule=s.rules[0], page=None, partial=None) }}">{{ s.rules[0] }}</a>{% if s.rules|length > 1 %}<span class="more">+{{ s.rules|length - 1 }}</span>{% endif %}{% else %}<span class="dash">-</span>{% endif %}</td>
+    {% set ids = s.atlas + s.attack %}
+    <td title="{{ ids|join(' ') }}">{% if ids %}{{ m.tids(ids[:1]) }}{% if ids|length > 1 %}<span class="more">+{{ ids|length - 1 }}</span>{% endif %}{% else %}<span class="dash">-</span>{% endif %}</td>
+    <td class="num">{{ s.event_count }}</td>
+  </tr>
+{% else %}
+  <tr><td colspan="11">{{ m.no_sessions(filtered=sq.filters()|length > 0) }}</td></tr>
+{% endfor %}
+</tbody>

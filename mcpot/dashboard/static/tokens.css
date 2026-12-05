@@ -1,0 +1,192 @@
+/* mcpot dashboard design tokens. app.css uses only these values.
+   Two themes: light (default) and dark (<html data-theme="dark">).
+   Fonts: Inter and JetBrains Mono, SIL Open Font License 1.1 (see fonts/). */
+
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --page: #F4F6F9;
+  --panel: #FFFFFF;
+  --panel-2: #F8F9FB;          /* table heads, code, quiet wells */
+  --sidebar: #FFFFFF;
+  --border: #DCE1E8;
+  --border-strong: #C5CCD6;
+  --hover: #F1F4F8;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-pop: 0 8px 24px rgba(16, 24, 40, 0.14), 0 2px 4px rgba(16, 24, 40, 0.06);
+  --backdrop: rgba(16, 24, 40, 0.45);
+
+  /* Ink. --text-2 is the secondary ink: 6.4:1 on --panel, 5.9:1 on --page. */
+  --text: #1A1D23;
+  --text-2: #5A6270;
+  --text-on-fill: #FFFFFF;
+
+  /* Brand: links, the primary button, focus and the selected row. */
+  --primary: #0B63CE;
+  --primary-hover: #0A56B3;
+  --primary-soft: #E8F1FC;
+  --primary-line: #B7D3F5;
+  --focus: rgba(11, 99, 206, 0.35);
+  /* Filled controls carry white text: 5.7:1. */
+  --primary-fill: #0B63CE;
+  --primary-fill-hover: #0A56B3;
+
+  /* Destructive actions (the Reject button): 5.6:1 on --panel. */
+  --danger: #C42B2B;
+  --danger-soft: #FDECEC;
+
+  /* Severity: a dot or bar beside a label, never text colour or a fill behind text. */
+  --sev-critical: #D63A3A;
+  --sev-high: #EE7A2F;
+  --sev-medium: #F0B320;
+  --sev-low: #3F86DA;
+  --sev-info: #98A2B3;
+  --sev-critical-soft: #FDECEC;
+  --sev-high-soft: #FEF1E7;
+  --sev-medium-soft: #FEF7E3;
+  --sev-low-soft: #EAF2FC;
+  --sev-info-soft: #F1F3F6;
+
+  /* Session classes: categorical, validated in this order (adjacent pairs pass
+     the CVD and normal-vision checks; aqua and magenta sit under 3:1 on white,
+     so every class chart has a legend with counts). Unknown is neutral. */
+  --class-ai-agent: #00B894;
+  --class-mcp-client: #6A4CE2;
+  --class-scanner: #EE7FAC;
+  --class-human: #008A17;
+  --class-unknown: #A3ABB8;
+
+  /* Charts */
+  --chart-bar: #3F86DA;         /* single-series magnitude bars */
+  --chart-track: #EDF0F4;
+  --grid: #EAEDF1;
+  --axis: #C5CCD6;
+
+  /* Code: JSON, YAML, payloads */
+  --code-bg: #F6F8FA;
+  --code-key: #0B4F9E;
+  --code-string: #0F6B3E;
+  --code-number: #9A4D00;
+  --code-literal: #8A2C6B;
+  --code-punct: #5A6270;
+  --code-gutter: #8A93A2;
+  --mark: #FFE58F;
+  --mark-text: #1A1D23;
+
+  /* Health (trap status) */
+  --live: #1E9E4A;
+  --stopped: #98A2B3;
+
+  /* Type */
+  --font-ui: "Inter", system-ui, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --size: 14px;
+  --size-table: 13px;
+  --size-small: 12px;
+  --size-h1: 20px;
+  --size-h2: 14px;
+  --size-stat: 26px;
+  --line: 1.45;
+
+  /* Space: 4/8 grid */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --radius: 6px;
+  --radius-small: 4px;
+  --sidebar-w: 232px;
+  --header-h: 52px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --page: #14161B;
+  --panel: #1B1E25;
+  --panel-2: #20242C;
+  --sidebar: #171A20;
+  --border: #2C313B;
+  --border-strong: #3A404C;
+  --hover: #232731;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --backdrop: rgba(0, 0, 0, 0.6);
+
+  --text: #E7EAF0;
+  --text-2: #A3ABBA;
+  --text-on-fill: #FFFFFF;
+
+  --primary: #4D94F7;
+  --primary-hover: #6AA6F8;
+  --primary-soft: #1D2B40;
+  --primary-line: #2F4A70;
+  --focus: rgba(77, 148, 247, 0.45);
+  --primary-fill: #2766C9;       /* white text 5.5:1; --primary is for links on dark */
+  --primary-fill-hover: #3574D6;
+
+  --danger: #F27C78;
+  --danger-soft: #3A2124;
+
+  --sev-critical: #F0605D;
+  --sev-high: #F68D4C;
+  --sev-medium: #F5C04A;
+  --sev-low: #5EA3F2;
+  --sev-info: #8E97A8;
+  --sev-critical-soft: #3A2124;
+  --sev-high-soft: #3A2A1F;
+  --sev-medium-soft: #363020;
+  --sev-low-soft: #1E2B3D;
+  --sev-info-soft: #262A33;
+
+  /* The same hues, stepped for the dark surface (validated against #1B1E25). */
+  --class-ai-agent: #00A888;
+  --class-mcp-client: #9887EF;
+  --class-scanner: #E24D8B;
+  --class-human: #0AAC23;
+  --class-unknown: #6B7383;
+
+  --chart-bar: #5EA3F2;
+  --chart-track: #262B34;
+  --grid: #272C35;
+  --axis: #3A404C;
+
+  --code-bg: #171A20;
+  --code-key: #8CC0FF;
+  --code-string: #8FD6A8;
+  --code-number: #F2B872;
+  --code-literal: #E8A3CF;
+  --code-punct: #A3ABBA;
+  --code-gutter: #6B7383;
+  --mark: #6B5414;
+  --mark-text: #FFF4D6;
+
+  --live: #3CC26A;
+  --stopped: #8E97A8;
+}

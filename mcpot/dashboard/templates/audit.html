@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Audit reports{% endblock %}
+{% block crumbs %}<span class="sep">/</span><span aria-current="page">Audit reports</span>{% endblock %}
+{% block main %}
+<div class="page-header">
+  <div>
+    <h1>Audit reports</h1>
+    <p class="subtitle">JSON reports written by <code>mcpot audit</code> to <code>{{ settings.reports_dir }}</code>, newest first</p>
+  </div>
+</div>
+
+{% if reports %}
+{% set totals = {} %}
+{% for s in SEVERITIES %}{% set _ = totals.update({s: reports|rejectattr('error')|map(attribute='counts')|map(attribute=s)|sum}) %}{% endfor %}
+<section class="panel stats cols-6" aria-label="Findings in all reports">
+  <div class="stat"><span class="stat-label">Reports</span><span class="stat-value">{{ reports|length }}</span></div>
+  {% for s in SEVERITIES %}
+  <div class="stat"><span class="stat-label">{{ m.sev(s) }}</span><span class="stat-value">{{ totals[s] }}</span></div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="panel">
+  {{ m.panel_header('Reports', 'Findings per severity in each report') }}
+  {% if reports %}
+  <table class="sticky" data-nav>
+    <thead>
+      <tr>
+        <th>Report</th><th>Command</th><th>Scanned</th>
+        {% for s in SEVERITIES %}<th class="num">{{ s|capitalize }}</th>{% endfor %}
+        <th class="num">Total</th><th>Written</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in reports %}
+      <tr data-href="/audit/{{ r.name }}">
+        <td><a class="mono" href="/audit/{{ r.name }}">{{ m.icon('file') }} {{ r.name }}</a></td>
+        {% if r.error %}
+        <td colspan="{{ 3 + SEVERITIES|length }}" class="muted">{{ r.error }}</td>
+        {% else %}
+        <td class="mono">{{ vis(r.command) }}</td>
+        <td class="cell-clip">{% for s in r.scanned %}{{ vis(s.get('label') or s.get('path') or s.get('target') or '-', True) }}{% if not loop.last %}, {% endif %}{% else %}-{% endfor %}</td>
+        {% for s in SEVERITIES %}<td class="num">{% if r.counts[s] %}{{ r.counts[s] }}{% else %}<span class="dash">-</span>{% endif %}</td>{% endfor %}
+        <td class="num"><b>{{ r.total }}</b></td>
+        {% endif %}
+        <td class="muted" title="{{ utc(r.modified) }} UTC">{{ utc(r.modified, False) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">
+    <p class="empty-title">No audit reports</p>
+    <p>No JSON reports in <code>{{ settings.reports_dir }}</code>. Write one with
+    <code>mcpot audit server --stdio "python server.py" -f json -o {{ settings.reports_dir }}/server.json</code>
+    or <code>mcpot audit config -f json -o {{ settings.reports_dir }}/config.json</code>, then reload this page.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

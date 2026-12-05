@@ -1,0 +1,135 @@
+{% import "_macros.html" as m with context %}
+<!doctype html>
+<html lang="en"{% if theme == 'dark' %} data-theme="dark"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}{% endblock %} &middot; {{ name }} &middot; mcpot</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+{% include "_icons.html" %}
+<div class="app">
+  <aside class="sidebar" aria-label="Main navigation">
+   <div class="sidebar-inner">
+    <a class="logo" href="{{ url('/', range_params) }}">{{ m.logo() }}<span class="wordmark">mcpot</span></a>
+    <div class="instance">
+      <span class="instance-label">Instance</span>
+      <span class="instance-name" title="{{ name }}">{{ name }}</span>
+    </div>
+    <nav class="nav" aria-label="Pages">
+      <div class="nav-title">Trap</div>
+      <a class="nav-item" href="{{ url('/', range_params) }}"{% if page == 'overview' %} aria-current="page"{% endif %}>{{ m.icon('overview') }}<span>Overview</span></a>
+      <a class="nav-item" href="{{ url('/sessions', range_params) }}"{% if page == 'sessions' %} aria-current="page"{% endif %}>{{ m.icon('sessions') }}<span>Sessions</span></a>
+      <div class="nav-title">Detection</div>
+      <a class="nav-item" href="{{ url('/rules', range_params) }}"{% if page == 'rules' %} aria-current="page"{% endif %}>{{ m.icon('rules') }}<span>Rule review</span>{% if candidate_count %}<span class="nav-count" title="{{ candidate_count }} {{ 'candidate' if candidate_count == 1 else 'candidates' }} waiting for review">{{ candidate_count }}</span>{% endif %}</a>
+      <div class="nav-title">Assessment</div>
+      <a class="nav-item" href="{{ url('/audit', range_params) }}"{% if page == 'audit' %} aria-current="page"{% endif %}>{{ m.icon('audit') }}<span>Audit reports</span></a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="trap-status state-{{ status.state }}">
+        <span class="health-dot" aria-hidden="true"></span>
+        {% if status.state == 'live' %}
+        <div title="heartbeat {{ ago(status.heartbeat, now) }}, running since {{ utc(status.started) }} UTC"><strong>Trap live</strong><span class="mono">{{ status.listening }}{% if status.persona %} &middot; {{ status.persona }}{% endif %}</span></div>
+        {% elif status.state == 'stopped' %}
+        <div title="last heartbeat {{ utc(status.heartbeat) }} UTC"><strong>Trap stopped</strong><span>{{ ago(status.heartbeat, now) }}</span></div>
+        {% elif status.state == 'missing' %}
+        <div title="{{ settings.data_dir }}/trap.db does not exist yet"><strong>No trap database</strong><span>start <code>mcpot trap serve</code></span></div>
+        {% else %}
+        <div title="no heartbeat in {{ settings.data_dir }}/trap.db"><strong>Trap status unknown</strong><span>no heartbeat recorded</span></div>
+        {% endif %}
+      </div>
+    </div>
+   </div>
+  </aside>
+
+  <div class="main">
+    <header class="header">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="{{ url('/', range_params) }}">{{ name }}</a>
+        {% block crumbs %}{% endblock %}
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" data-open-help title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">{{ m.icon('keyboard') }}</button>
+        <button type="button" class="icon-btn" data-theme-toggle title="Switch theme" aria-label="Switch between light and dark theme"><span class="only-light">{{ m.icon('moon') }}</span><span class="only-dark">{{ m.icon('sun') }}</span></button>
+        <form class="logout" method="post" action="/logout">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn btn-quiet">{{ m.icon('logout') }}<span>Sign out</span></button>
+        </form>
+      </div>
+    </header>
+
+    <div class="querybar">
+      <form class="search" method="get" action="/search" role="search">
+        {{ m.icon('search') }}
+        <input id="search" name="q" type="search" maxlength="300" autocomplete="off" spellcheck="false"
+               placeholder="Search by session ID, IP address, honeytoken, rule ID or technique ID" aria-label="Search">
+        <kbd>/</kbd>
+      </form>
+      <details class="dropdown timepicker" data-dropdown>
+        <summary class="btn">{{ m.icon('calendar') }}<span>{{ RANGE_LABELS.get(window.key, 'Custom range') }}</span>{{ m.icon('chevron-down', 'chev') }}</summary>
+        <div class="dropdown-panel">
+          <div class="dropdown-title">Commonly used</div>
+          <ul class="menu">
+            {% for key in RANGES %}
+            <li><a href="{{ url(path, query, range=key, from_=None, to=None, page=None, partial=None) }}"{% if window.key == key %} aria-current="true"{% endif %}><span>{{ RANGE_LABELS[key] }}</span>{% if window.key == key %}{{ m.icon('check') }}{% endif %}</a></li>
+            {% endfor %}
+          </ul>
+          <div class="dropdown-title">Custom range, UTC</div>
+          <form class="range-form" method="get" action="{{ path }}">
+            {% for key, value in query.items() if key not in ('range', 'from', 'to', 'page', 'partial') %}
+            <input type="hidden" name="{{ key }}" value="{{ value }}">
+            {% endfor %}
+            <input type="hidden" name="range" value="custom">
+            <label class="field"><span>From</span><input type="datetime-local" name="from" value="{{ local_time(window.start) }}" required></label>
+            <label class="field"><span>To</span><input type="datetime-local" name="to" value="{{ local_time(window.end) }}" required></label>
+            <button type="submit" class="btn btn-primary">Apply</button>
+          </form>
+        </div>
+      </details>
+      <a class="btn btn-primary" href="{{ url(path, query, partial=None) }}">{{ m.icon('refresh') }}<span>Refresh</span></a>
+    </div>
+
+    <main class="content">
+      {% if window.error %}
+      <div class="callout callout-danger" role="alert">{{ m.icon('alert') }}<div>{{ window.error }}. Showing {{ range_text(window) }}.</div></div>
+      {% endif %}
+      {% block main %}{% endblock %}
+    </main>
+
+    <footer class="foot">
+      <span>mcpot {{ version }}</span>
+      <span>Reads <code>{{ settings.data_dir }}/trap.db</code> read-only</span>
+      <span>All times UTC</span>
+      <span>Press <kbd>?</kbd> for keyboard shortcuts</span>
+    </footer>
+  </div>
+</div>
+
+<dialog id="help" class="modal" aria-labelledby="help-title">
+  <div class="modal-header">
+    <h2 id="help-title">Keyboard shortcuts</h2>
+    <button type="button" class="icon-btn" data-close-dialog aria-label="Close">{{ m.icon('close') }}</button>
+  </div>
+  <table class="shortcuts">
+    <tbody>
+      <tr><td><kbd>/</kbd></td><td>Search by session ID, IP, honeytoken, rule or technique ID</td></tr>
+      <tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>Next or previous row in a table</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Open the selected row</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>o</kbd></td><td>Go to the overview</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>s</kbd></td><td>Go to sessions</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>r</kbd></td><td>Go to rule review</td></tr>
+      <tr><td><kbd>g</kbd> <kbd>a</kbd></td><td>Go to audit reports</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show or hide this list</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Close a menu or this list, or leave a field</td></tr>
+    </tbody>
+  </table>
+</dialog>
+<div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+</body>
+</html>

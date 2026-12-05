@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set s = detail.session %}
+{% block title %}Session {{ s.id[:8] }}{% endblock %}
+{% block crumbs %}<span class="sep">/</span><a href="{{ url('/sessions', range_params) }}">Sessions</a><span class="sep">/</span><span aria-current="page" class="mono">{{ s.id }}</span>{% endblock %}
+{% block main %}
+{% set client = s.client_name ~ (' ' ~ s.client_version if s.client_version else '') if s.client_name else none %}
+<div class="page-header">
+  <div>
+    <h1><span>Session</span> <span class="mono">{{ s.id }}</span> {{ m.cls(s.label) }}{% if s.severity %} {{ m.sev(s.severity) }}{% endif %}</h1>
+    <p class="subtitle">From <span class="mono">{{ vis(s.source_ip, True) }}</span>, {{ utc(s.first_seen) }} UTC, {{ s.event_count }} {{ 'event' if s.event_count == 1 else 'events' }} over {{ duration(s.last_seen - s.first_seen) }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="{{ url('/sessions', range_params) }}">{{ m.icon('back') }}<span>All sessions</span></a>
+    <a class="btn" href="/sessions/{{ s.id }}/export.json" download>{{ m.icon('download') }}<span>Export JSON</span></a>
+  </div>
+</div>
+
+{% if detail.truncated %}
+<div class="callout callout-warning">{{ m.icon('alert') }}<div>This session has more than {{ detail.events|length }} events; the timeline shows the first {{ detail.events|length }}. The JSON export has the same cut; <code>mcpot trap export --session {{ s.id }} -o session.jsonl</code> writes every event.</div></div>
+{% endif %}
+
+<section class="panel clip" aria-label="Session facts">
+  <dl class="facts-grid">
+    <div class="fact"><dt>Source IP</dt><dd><a class="mono" href="{{ url('/sessions', range_params, ip=s.source_ip) }}">{{ vis(s.source_ip, True) }}</a></dd></div>
+    <div class="fact"><dt>Client</dt><dd>{{ vis(client) if client else '-' }}</dd></div>
+    <div class="fact"><dt>Protocol</dt><dd class="mono">{{ vis(s.protocol_version) if s.protocol_version else '-' }}</dd></div>
+    <div class="fact"><dt>Persona</dt><dd>{{ vis(s.persona, True) }}</dd></div>
+    <div class="fact"><dt>First seen</dt><dd>{{ utc(s.first_seen) }}</dd></div>
+    <div class="fact"><dt>Last seen</dt><dd>{{ utc(s.last_seen) }} <span class="muted">{{ ago(s.last_seen, now) }}</span></dd></div>
+    <div class="fact"><dt>Duration</dt><dd>{{ duration(s.last_seen - s.first_seen) }}</dd></div>
+    <div class="fact"><dt>Classified</dt><dd>{% if s.classified_at %}{{ utc(s.classified_at) }} UTC, confidence {{ m.confidence(s.confidence) }}{% else %}Not yet; the trap classifies every 30 s{% endif %}</dd></div>
+    <div class="fact wide"><dt>User agent</dt><dd class="mono">{{ vis(s.user_agent) or '-' }}</dd></div>
+    <div class="fact wide"><dt>Requests</dt><dd>{{ s.event_count }} events, {{ s.rpc_count }} JSON-RPC calls, {{ s.tool_calls }} tool calls</dd></div>
+    <div class="fact"><dt>Canary</dt><dd>{{ s.canary_hits }} {{ 'hit' if s.canary_hits == 1 else 'hits' }}</dd></div>
+    <div class="fact"><dt>Honeytoken reuse</dt><dd>{{ s.token_hits }} {{ 'request' if s.token_hits == 1 else 'requests' }}</dd></div>
+    <div class="fact wide"><dt>Rules</dt><dd>{% for rid in s.rules %}<a class="tag" href="{{ url('/sessions', range_params, rule=rid) }}">{{ rid }}</a>{% else %}-{% endfor %}</dd></div>
+  </dl>
+</section>
+
+<div class="grid top">
+  <div class="span-8 stack">
+    <section class="panel">
+      {{ m.panel_header('Method sequence', 'Requests in order, repeats folded') }}
+      <div class="panel-body">
+        {% if detail.steps %}
+        <div class="flow">
+          {% for step in detail.steps %}
+          <span class="step step-{{ step.kind }}">{{ vis(step.label) }}{% if step.count > 1 %}<span class="times">&times;{{ step.count }}</span>{% endif %}</span>
+          {% if not loop.last %}{{ m.icon('chevron-right', 'arrow') }}{% endif %}
+          {% endfor %}
+        </div>
+        <div class="flow-legend" aria-hidden="true"><span><i></i>JSON-RPC</span><span><i class="web"></i>Web request</span><span><i class="canary"></i>Canary page</span></div>
+        {% else %}
+        <p class="empty-inline">No events stored for this session.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel">
+      {{ m.panel_header('Timeline', detail.events|length ~ ' events, time since the first') }}
+      <ol class="timeline">
+        {% for e in detail.events %}
+        {% set sevs = e.findings|map(attribute='severity')|list %}
+        {% set worst = SEVERITIES|select('in', sevs)|first if sevs else none %}
+        <li id="e{{ e.id }}">
+          <div class="tl-when">
+            <span>+{{ '%.2f'|format(e.offset) }}s</span>
+            {% if not loop.first %}<span class="gap" title="since the previous event">+{{ duration(e.gap) }}</span>{% endif %}
+          </div>
+          <div class="tl-rail"><span class="tl-dot{% if worst %} sev-{{ worst }}{% elif e.token_hits %} token{% endif %}" aria-hidden="true"></span></div>
+          <div class="tl-body">
+            <div class="event-line">
+              {% if e.rpc_method %}
+              <span class="method mono">{{ vis(e.rpc_method) }}</span>
+              {% if e.tool_name %}<span class="mono">{{ vis(e.tool_name, True) }}</span>{% endif %}
+              {% else %}
+              <span class="method mono">{{ vis(e.http_method, True) }} {{ vis(e.path) }}</span>
+              {% endif %}
+              <span class="http-status" title="HTTP status">{{ e.status }}</span>
+              <span class="meta">{{ vis(e.kind, True) }}</span>
+              {% if e.rpc_method %}<span class="meta mono">{{ vis(e.http_method, True) }} {{ vis(e.path) }}</span>{% endif %}
+              <span class="meta">{{ '%.1f'|format(e.duration_ms) }} ms</span>
+              <span class="meta">{{ utc(e.ts) }}</span>
+            </div>
+            {% if e.tool_args is not none %}
+            <div class="event-args"><span class="label">arguments</span>{{ vis(compact(e.tool_args)) }}</div>
+            {% endif %}
+            {% if e.canary %}
+            <div class="event-args"><span class="label">canary</span>{{ vis(e.canary, True) }}{% if e.canary_model %}, model {{ vis(e.canary_model) }}{% endif %}{% if e.canary_framework %}, framework {{ vis(e.canary_framework) }}{% endif %}</div>
+            {% endif %}
+            {% for f in e.findings %}
+            <div class="finding-line hl-{{ f.severity }}">
+              {{ m.sev(f.severity) }}
+              <a class="mono" href="{{ url('/sessions', range_params, rule=f.rule_id) }}">{{ f.rule_id }}</a>
+              <span class="field-name">{{ vis(f.field, True) }}</span>
+              <span class="matched"><mark>{{ vis(f.matched) }}</mark></span>
+              <span>{{ m.tids(f.atlas + f.attack) }}</span>
+            </div>
+            {% endfor %}
+            {% for token in e.tokens_served %}
+            <div class="event-args"><span class="label">served honeytoken</span>{{ vis(token)[:16] }}</div>
+            {% endfor %}
+            {% for hit in e.token_hits %}
+            <div class="finding-line">
+              <span class="sev sev-critical"><span class="dot" aria-hidden="true"></span></span>
+              <span class="mono">carried honeytoken {{ vis(hit.token)[:16] }} in {{ vis(hit.location, True) }}</span>
+              <span>{{ m.tids(TOKEN_REUSE_IDS) }}</span>
+            </div>
+            {% endfor %}
+            <details class="raw">
+              <summary>{{ m.icon('chevron-right') }}{{ 'JSON-RPC request' if e.rpc_method else 'Request' }}: {{ e.body_size }} bytes{% if e.body_truncated %}, stored cut{% endif %}, {{ e.headers|length }} headers</summary>
+              {% if e.body %}<pre class="code">{{ json_html(e.body) }}</pre>{% endif %}
+              {% if e.get('body_base64') %}<p class="hint">The body is not UTF-8; the export has it as base64.</p>{% endif %}
+              <table class="headers">
+                <tbody>
+                  {% if e.query %}<tr><td>query</td><td>{{ vis(e.query) }}</td></tr>{% endif %}
+                  {% for name, value in e.headers %}
+                  <tr><td>{{ vis(name, True) }}</td><td>{{ vis(value) }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </details>
+          </div>
+        </li>
+        {% else %}
+        <li><div></div><div></div><div class="tl-body"><p class="empty-inline">No events stored for this session; retention may have removed them.</p></div></li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+
+  <div class="span-4 stack">
+    <section class="panel">
+      {{ m.panel_header('MITRE mapping', 'From rule hits and honeytoken reuse') }}
+      <div class="panel-body">{{ m.mitre_list(s.atlas, s.attack) }}</div>
+    </section>
+
+    <section class="panel">
+      {{ m.panel_header('Classifier reasons', 'Weight of each signal') }}
+      {% if s.reasons %}
+      <table class="reasons fixed">
+        <colgroup><col><col class="w-label"><col class="w-weight"></colgroup>
+        <thead><tr><th>Signal</th><th>Points to</th><th class="num">Weight</th></tr></thead>
+        <tbody>
+          {% for r in s.reasons %}
+          <tr>
+            <td><span class="mono">{{ vis(r.signal, True) }}</span>{% if r.detail %}<div class="reason-detail">{{ vis(r.detail) }}</div>{% endif %}</td>
+            <td>{% if r.label %}{{ m.cls(r.label) }}{% else %}<span class="muted">Evidence only</span>{% endif %}</td>
+            <td class="num">{{ '%.2f'|format(r.weight) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty"><p>{{ 'Not classified yet.' if s.label is none else 'The classifier recorded no reasons.' }}</p></div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      {{ m.panel_header('Honeytokens served', detail.tokens|length ~ ' in this session') }}
+      {% if detail.tokens %}
+      <table class="tokens fixed">
+        <colgroup><col class="w-kind"><col><col class="w-served"></colgroup>
+        <thead><tr><th>Kind</th><th>Value</th><th class="num">Served</th></tr></thead>
+        <tbody>
+          {% for t in detail.tokens %}
+          <tr>
+            <td class="cell-clip" title="{{ vis(t.kind, True) }}">{{ vis(t.kind, True) }}</td>
+            <td class="mono wrap">{{ vis(t.value) }}</td>
+            <td class="num"><a href="#e{{ t.event_id }}">+{{ '%.2f'|format(t.issued_at - (detail.events[0].ts if detail.events else s.first_seen)) }}s</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty"><p>No honeytokens served. The trap serves them in tool results and on the canary pages.</p></div>
+      {% endif %}
+    </section>
+
+    {% if detail.hits %}
+    <section class="panel">
+      {{ m.panel_header('Honeytoken reuse', detail.hits|length ~ (' request' if detail.hits|length == 1 else ' requests') ~ ' carried a token served to a session') }}
+      <ul class="hit-list">
+        {% for h in detail.hits %}
+        <li>
+          <div class="mono" title="{{ vis(h.token) }}">{{ vis(h.token)[:16] }}</div>
+          <div class="hint">Served to {% if h.issued_to %}<a class="mono" href="/sessions/{{ h.issued_to }}">{{ h.issued_to[:8] }}</a>{% else %}an unknown session{% endif %}, used by <a class="mono" href="/sessions/{{ h.session_id }}#e{{ h.event_id }}">{{ h.session_id[:8] }}</a> in <span class="mono">{{ vis(h.location, True) }}</span> at {{ utc(h.ts) }} UTC</div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

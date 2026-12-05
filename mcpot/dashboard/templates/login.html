@@ -1,0 +1,38 @@
+{% import "_macros.html" as m with context %}
+<!doctype html>
+<html lang="en"{% if theme == 'dark' %} data-theme="dark"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign in &middot; {{ name }} &middot; mcpot</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+{% include "_icons.html" %}
+<main class="login-page">
+  <section class="login-card">
+    <div class="login-brand">{{ m.logo() }}<span>mcpot</span></div>
+    <h1>Sign in</h1>
+    <p class="subtitle">Dashboard for <b>{{ name }}</b></p>
+    <form method="post" action="/login">
+      <input type="hidden" name="next" value="{{ next }}">
+      <input type="text" name="username" value="{{ name }}" autocomplete="username" hidden>
+      <label class="field">
+        <span>Dashboard token</span>
+        <input type="password" name="token" autocomplete="current-password" spellcheck="false" required autofocus>
+      </label>
+      {% if error %}
+      <div class="callout callout-danger" role="alert">{{ m.icon('alert') }}<div>{{ error }}</div></div>
+      {% endif %}
+      <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+      <p class="hint">Use the value of <code>MCPOT_DASHBOARD_TOKEN</code> this dashboard was started with. The browser keeps a signed cookie, not the token.</p>
+    </form>
+  </section>
+  <p class="login-foot">mcpot {{ version }}. Read-only view of the trap database.</p>
+</main>
+</body>
+</html>

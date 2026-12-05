@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}{{ report.name }}{% endblock %}
+{% block crumbs %}<span class="sep">/</span><a href="/audit">Audit reports</a><span class="sep">/</span><span aria-current="page" class="mono">{{ report.name }}</span>{% endblock %}
+{% block main %}
+{% set data = report.data or {} %}
+<div class="page-header">
+  <div>
+    <h1><span class="mono">{{ report.name }}</span></h1>
+    <p class="subtitle"><code>{{ vis(report.command) }}</code>, written {{ utc(report.modified) }} UTC{% if data.get('tool') is mapping %} by mcpot {{ vis(data.tool.get('version', '?')) }}{% endif %}</p>
+  </div>
+  <div class="page-actions"><a class="btn" href="/audit">{{ m.icon('back') }}<span>All reports</span></a></div>
+</div>
+
+{% if report.error %}
+<div class="callout callout-danger" role="alert">{{ m.icon('alert') }}<div>{{ report.error }}</div></div>
+{% else %}
+
+<section class="panel stats cols-6" aria-label="Findings by severity">
+  <div class="stat"><span class="stat-label">Findings</span><span class="stat-value">{{ report.total }}</span></div>
+  {% for s in SEVERITIES %}
+  <div class="stat"><span class="stat-label">{{ m.sev(s) }}</span><span class="stat-value">{{ report.counts[s] }}</span></div>
+  {% endfor %}
+</section>
+
+<section class="panel">
+  {{ m.panel_header('Scanned', 'What this report covers') }}
+  {% if report.scanned %}
+  <table>
+    <thead><tr><th>Scanned</th><th>Target</th><th>Transport</th><th>Protocol</th><th class="num">Tools</th><th class="num">Resources</th><th class="num">Prompts</th></tr></thead>
+    <tbody>
+      {% for s in report.scanned %}
+      {% set counts = s.get('counts') if s.get('counts') is mapping else {} %}
+      <tr>
+        <td class="mono">{{ vis(s.get('label') or s.get('path') or '-', True) }}</td>
+        <td class="mono cell-clip" title="{{ vis(s.get('target') or '') }}">{{ vis(s.get('target') or '-') }}</td>
+        <td>{{ vis(s.get('transport') or '-') }}</td>
+        <td class="mono">{{ vis(s.get('protocol_version') or '-') }}</td>
+        <td class="num">{{ counts.get('tools', '-') }}</td>
+        <td class="num">{{ counts.get('resources', '-') }}</td>
+        <td class="num">{{ counts.get('prompts', '-') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><p>The report lists nothing as scanned.</p></div>
+  {% endif %}
+  {% for e in data.get('errors') or [] if e is mapping %}
+  <div class="panel-footer">Could not scan {{ vis(e.get('source') or e.get('target') or '?') }}: {{ vis(e.get('message') or e.get('error') or '') }}</div>
+  {% endfor %}
+  {% for note in data.get('notes') or [] if note is string %}
+  <div class="panel-footer">{{ vis(note) }}</div>
+  {% endfor %}
+  {% if invalid %}
+  <div class="panel-footer">{{ invalid }} {{ 'entry' if invalid == 1 else 'entries' }} in the findings list did not read as findings and are not shown.</div>
+  {% endif %}
+</section>
+
+{% for severity, items in groups %}
+<section class="panel sev-group sev-{{ severity.value }}">
+  <header class="panel-header">
+    <h2>{{ m.sev(severity.value) }}</h2>
+    <span class="panel-sub">{{ items|length }} {{ 'finding' if items|length == 1 else 'findings' }}</span>
+  </header>
+  {% for item in items %}
+  {% set f = item.finding %}
+  {% set ev = f.evidence[0] %}
+  <article class="finding">
+    <div class="finding-head">
+      <span class="rule">{{ f.rule_id }}</span>
+      <span class="title">{{ f.title }}</span>
+      <span class="location">{{ location_text(f, item.line) }}</span>
+    </div>
+    {% set detail = detail_of(f) %}
+    {% if detail %}<p class="detail">{{ vis(detail) }}</p>{% endif %}
+    <div class="excerpt hl-{{ severity.value }}">{{ excerpt_marked(ev.excerpt, ev.excerpt_offset, ev.start, ev.matched) }}</div>
+    {% if ev.detail and ev.detail != detail %}<p class="detail mono">{{ vis(ev.detail) }}</p>{% endif %}
+    {% if f.evidence|length > 1 %}<p class="hint">{{ f.evidence|length - 1 }} more {{ 'match' if f.evidence|length == 2 else 'matches' }} in the same field.</p>{% endif %}
+    <p class="remediation"><strong>Remediation</strong>{{ f.remediation }}</p>
+    {% if f.mapping.atlas or f.mapping.attack %}
+    {{ m.mitre_list(f.mapping.atlas, f.mapping.attack) }}
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<section class="panel"><div class="empty"><p class="empty-title">No findings</p><p>The audit found nothing in what it scanned.</p></div></section>
+{% endfor %}
+{% endif %}
+{% endblock %}

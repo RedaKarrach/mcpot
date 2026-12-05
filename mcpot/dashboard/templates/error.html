@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set heading = 'Not found' if code == 404 else 'Request refused' if code in (401, 403) else 'Error ' ~ code %}
+{% block title %}{{ code }}{% endblock %}
+{% block crumbs %}<span class="sep">/</span><span aria-current="page">{{ heading }}</span>{% endblock %}
+{% block main %}
+<div class="page-header">
+  <div>
+    <h1>{{ heading }}</h1>
+    <p class="subtitle">HTTP {{ code }}</p>
+  </div>
+</div>
+<section class="panel">
+  <div class="empty"><p class="empty-title">{{ message }}</p><p><a href="{{ url('/', range_params) }}">Back to the overview</a></p></div>
+</section>
+{% endblock %}

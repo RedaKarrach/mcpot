@@ -19,6 +19,7 @@ from mcpot import __version__
 from mcpot.audit.commands import audit_app, lock
 from mcpot.audit.report import SEVERITY_STYLE, location_text, visible
 from mcpot.clikit import console, error, load_rules_or_exit, print_wide
+from mcpot.dashboard.commands import dashboard
 from mcpot.engine import RuleSet, run_examples
 from mcpot.rulecommands import rules_extract, rules_promote, rules_reject
 from mcpot.ruletest import FixtureError, run_fixtures
@@ -36,6 +37,7 @@ app.add_typer(audit_app, name="audit")
 app.add_typer(trap_app, name="trap")
 app.add_typer(rules_app, name="rules")
 app.command("lock")(lock)
+app.command("dashboard")(dashboard)
 
 
 def _show_version(value: bool) -> None:

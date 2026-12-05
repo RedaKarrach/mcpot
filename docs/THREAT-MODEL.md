@@ -68,7 +68,8 @@ Changing the canary text means changing that test, in review.
   host you can afford to lose and watch its disk.
 - **Your own mistakes.** Trusting the wrong proxy range lets visitors forge
   their address. Exposing the database or `events.jsonl` publicly leaks
-  visitor data. The future dashboard must sit behind its token.
+  visitor data. So does a dashboard reachable without a tunnel; see
+  [The dashboard](#the-dashboard).
 - **Tokens used elsewhere.** A token is only seen when it comes back to this
   trap. Use of a stolen token against some other service is not detected.
 - **Visitors who lie.** Session labels (scanner, AI agent, MCP client,
@@ -120,6 +121,46 @@ attackers have a say in what reaches `rules/candidates/`, and through review,
   addresses or tokens that belong to the visitor or to someone they target.
   Promote warns about public IP addresses in examples; replace them with
   documentation values before a rule is published.
+
+## The dashboard
+
+The dashboard is where an operator reads attacker-controlled text, so it is
+built for that reader:
+
+- **One token, never stored in the browser.** `MCPOT_DASHBOARD_TOKEN` must
+  be at least 32 characters or the dashboard does not start. After sign-in
+  the cookie holds an HMAC of a fixed label keyed with the token
+  (`HttpOnly`, `SameSite=Strict`), so changing the token signs everyone
+  out. Ten failed sign-ins from one address within 15 minutes block that
+  address for the rest of the window.
+- **Forms are same-origin only.** Every form that changes something carries
+  a CSRF value derived from the token, and a POST whose `Origin` is not the
+  dashboard's own host, `null` included, is refused.
+- **Attacker text stays text.** Pages are rendered on the server with
+  escaping on, invisible and control characters are spelled out
+  (`<U+200B>`), and the Content Security Policy allows only the dashboard's
+  own scripts, styles and fonts: no inline script or style, no external
+  request, no framing. A test checks every page for inline script and style.
+- **Read-only, with one exception.** `trap.db` is opened with SQLite
+  `mode=ro` and only `SELECT` queries run on it. Promote and Reject write
+  rule files in `--rules-dir`, through the same code as the CLI, and the
+  promoted file says it came from the dashboard.
+- **Loopback by default.** `mcpot dashboard` binds `127.0.0.1`; compose
+  publishes its port on the host's loopback address, on a network the trap
+  container cannot reach. Use an SSH tunnel ([DEPLOY.md](DEPLOY.md#dashboard)).
+
+What it does not protect against:
+
+- **A leaked token.** Whoever has it can read every session and change the
+  rule set. Rotate it by restarting with a new value.
+- **The data volume.** In the compose setup the dashboard container mounts
+  the trap's data volume read-write, because SQLite readers of a WAL
+  database need its `-shm` file. The process opens the database read-only,
+  but the container can read `secret.key` and the JSONL files. Treat the
+  dashboard container as trusted as the trap's data.
+- **Mistakes in review.** Promote checks the MITRE IDs against the verified
+  registry and validates the rule, not whether the pattern is wise. See
+  [Rule extraction](#rule-extraction).
 
 ## The audit side
 

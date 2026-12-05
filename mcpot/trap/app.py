@@ -42,6 +42,7 @@ from mcpot.trap.store import EventDraft, Store, TokenHit, body_text
 
 MAINTENANCE_INTERVAL: Final = 3600.0
 CLASSIFY_INTERVAL: Final = 30.0
+HEARTBEAT_KEY: Final = "trap"
 RATE_LOG_INTERVAL: Final = 60.0
 _HOST: Final = re.compile(r"(?:[A-Za-z0-9-]{1,63}\.)*[A-Za-z0-9-]{1,63}(?::\d{1,5})?")
 
@@ -206,6 +207,24 @@ class TrapRuntime:
     def classify(self) -> int:
         """Runs in a worker thread. Labels sessions that are new or changed since last time."""
         return len(classify_pending(self.store, self.clock()))
+
+    def heartbeat(self, *, started: float, stopped: bool = False) -> None:
+        """Runs in a worker thread. Tells readers such as the dashboard that the trap runs."""
+        now = self.clock()
+        persona = self.persona
+        self.store.set_meta(
+            HEARTBEAT_KEY,
+            {
+                "started": started,
+                "heartbeat": now,
+                "stopped": now if stopped else None,
+                "interval": CLASSIFY_INTERVAL,
+                "persona": persona.key,
+                "server": f"{persona.server_name} {persona.server_version}",
+                "port": self.config.port,
+                "public_url": self.config.public_url,
+            },
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -396,13 +415,26 @@ def create_app(
                     await anyio.to_thread.run_sync(runtime.classify)
                 except Exception:
                     log.exception("classification run failed")
+                await beat()
 
+        started = runtime.clock()
+
+        async def beat(*, stopped: bool = False) -> None:
+            try:
+                await anyio.to_thread.run_sync(
+                    lambda: runtime.heartbeat(started=started, stopped=stopped)
+                )
+            except Exception:
+                log.exception("heartbeat failed")
+
+        await beat()
         tasks = [asyncio.create_task(maintenance()), asyncio.create_task(classification())]
         try:
             yield
         finally:
             for task in tasks:
                 task.cancel()
+            await beat(stopped=True)
             if events_log is not None:
                 for handler in events_log.handlers:
                     handler.close()

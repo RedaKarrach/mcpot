@@ -1,4 +1,5 @@
-# mcpot trap image. Build from the repository root:
+# mcpot image: the trap by default, the dashboard with `dashboard ...`.
+# Build from the repository root:
 #   docker build -f deploy/Dockerfile -t mcpot:local .
 # deploy/docker-compose.yml adds the runtime hardening (read-only root,
 # dropped capabilities, resource limits, no outbound network).
@@ -27,8 +28,10 @@ RUN groupadd --system --gid 10001 mcpot \
 COPY --from=build /opt/mcpot /opt/mcpot
 USER 10001:10001
 VOLUME ["/data"]
-EXPOSE 8080
+# 8080 the trap, 8081 the dashboard.
+EXPOSE 8080 8081
 # A bare TCP connect: it never reaches the HTTP layer, so it is not logged as a visitor.
+# docker-compose.yml points the dashboard's check at 8081.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8080), 2).close()"]
 ENTRYPOINT ["mcpot"]

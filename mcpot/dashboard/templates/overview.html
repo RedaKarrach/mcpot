@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Overview{% endblock %}
+{% block crumbs %}<span class="sep">/</span><span aria-current="page">Overview</span>{% endblock %}
+{% block main %}
+<div class="page-header">
+  <div>
+    <h1>Overview</h1>
+    <p class="subtitle">Trap activity in {{ range_text(window) }}{% if window.key != 'custom' %}, UTC{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="{{ url('/sessions', range_params) }}">{{ m.icon('sessions') }}<span>Open sessions</span></a>
+  </div>
+</div>
+
+{% if summary is none %}
+<section class="panel">{{ m.no_sessions() }}</section>
+{% else %}
+{% set t = summary.totals %}
+<section class="panel stats" aria-label="Totals">
+  <a class="stat" href="{{ url('/sessions', range_params) }}"><span class="stat-label">Sessions</span><span class="stat-value">{{ t.sessions }}</span></a>
+  <a class="stat" href="{{ url('/sessions', range_params, sort='events') }}"><span class="stat-label">Events</span><span class="stat-value">{{ t.events }}</span></a>
+  <a class="stat" href="{{ url('/sessions', range_params, tools='yes') }}"><span class="stat-label">Tool calls</span><span class="stat-value">{{ t.tool_calls }}</span></a>
+  <a class="stat" href="{{ url('/sessions', range_params, severity='high') }}"><span class="stat-label"><span class="sev sev-critical"><span class="dot" aria-hidden="true"></span></span>High or critical</span><span class="stat-value">{{ t.high }}</span></a>
+  <a class="stat" href="{{ url('/sessions', range_params, tokens='served') }}"><span class="stat-label">Honeytokens served</span><span class="stat-value">{{ t.tokens_served }}</span></a>
+  <a class="stat" href="{{ url('/sessions', range_params, tokens='reused') }}"><span class="stat-label">Honeytoken reuse</span><span class="stat-value">{{ t.token_reuse }}</span></a>
+  <a class="stat" href="{{ url('/sessions', range_params, canary='yes') }}"><span class="stat-label">Canary hits</span><span class="stat-value">{{ t.canary }}</span></a>
+</section>
+
+<div class="grid">
+  <section class="panel span-8">
+    {{ m.panel_header('Events over time', step_text(window.step) ~ ', stacked by session class. Select a bar to see its sessions.') }}
+    {% if chart %}
+    <div class="chart-body">{{ chart }}</div>
+    <div class="legend" aria-label="Events by class">
+      {% for label, n in class_totals(summary.buckets).items() %}
+      <a class="legend-item cls cls-{{ label }}" href="{{ url('/sessions', range_params, class_=label) }}"><span class="swatch" aria-hidden="true"></span><span>{{ class_name(label) }}</span><b>{{ n }}</b></a>
+      {% endfor %}
+    </div>
+    {% else %}
+    {{ m.no_sessions(what='events') }}
+    {% endif %}
+  </section>
+
+  <section class="panel span-4">
+    {{ m.panel_header('Sessions by class', 'Share of the sessions in range') }}
+    {% if summary.classes %}
+    <div class="split">
+      {{ donut(summary.classes, t.sessions) }}
+      <ul class="class-list">
+        {% for row in summary.classes %}
+        <li title="median classifier confidence {{ m.confidence(row.median) }}">
+          <a class="cls cls-{{ row.label }}" href="{{ url('/sessions', range_params, class_=row.label) }}"><span class="swatch" aria-hidden="true"></span>{{ class_name(row.label) }}</a>
+          <span class="n">{{ row.sessions }}</span>
+          <span class="pct">{{ '%.0f'|format(100 * row.sessions / t.sessions) if t.sessions else 0 }}%</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    {{ m.no_sessions() }}
+    {% endif %}
+  </section>
+
+  <section class="panel span-4">
+    {{ m.panel_header('Top source IPs', 'By sessions. GeoIP and ASN not available offline.') }}
+    {% if summary.sources %}
+    {% set peak = summary.sources|map(attribute='sessions')|max %}
+    <table class="barlist">
+      <thead><tr><th>Source IP</th><th class="num">Sessions</th><th class="num">Events</th><th>Last seen</th></tr></thead>
+      <tbody>
+        {% for row in summary.sources %}
+        <tr>
+          <td><div class="bar-cell"><a class="mono" href="{{ url('/sessions', range_params, ip=row.ip) }}">{{ vis(row.ip, True) }}</a>{{ meter(row.sessions, peak) }}</div></td>
+          <td class="num">{{ row.sessions }}</td>
+          <td class="num"><a href="{{ url('/sessions', range_params, ip=row.ip, sort='events') }}">{{ row.events }}</a></td>
+          <td class="muted" title="{{ utc(row.last_seen) }} UTC">{{ ago(row.last_seen, now) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    {{ m.no_sessions() }}
+    {% endif %}
+  </section>
+
+  <section class="panel span-4">
+    {{ m.panel_header('MITRE techniques', 'Sessions per technique, from rule hits and token reuse') }}
+    {% if summary.techniques %}
+    {% set peak = summary.techniques|map(attribute='sessions')|max %}
+    <table class="barlist">
+      <thead><tr><th>Technique</th><th class="num">Sessions</th></tr></thead>
+      <tbody>
+        {% for row in summary.techniques[:7] %}
+        <tr>
+          <td>
+            <div class="bar-cell">
+              <span><a class="mono" href="{{ url('/sessions', range_params, technique=row.id) }}">{{ row.id }}</a> <a class="muted" href="{{ atlas_url(row.id) if row.framework == 'ATLAS' else attack_url(row.id) }}" rel="noreferrer noopener" target="_blank" title="{{ row.framework }}: {{ row.name }}">{{ row.name }}</a></span>
+              {{ meter(row.sessions, peak) }}
+            </div>
+          </td>
+          <td class="num">{{ row.sessions }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty"><p class="empty-title">No techniques mapped</p><p>No rule hit or honeytoken reuse in {{ range_text(window) }}.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="panel span-4">
+    {{ m.panel_header('Trap rules hit', 'Sessions per rule, worst severity first') }}
+    {% if summary.rules %}
+    <table>
+      <thead><tr><th>Rule</th><th>Severity</th><th class="num">Sessions</th></tr></thead>
+      <tbody>
+        {% for row in summary.rules[:7] %}
+        <tr>
+          <td><a class="mono" href="{{ url('/sessions', range_params, rule=row.id) }}">{{ row.id }}</a></td>
+          <td>{{ m.sev(row.severity) }}</td>
+          <td class="num">{{ row.sessions }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty"><p class="empty-title">No rule hits</p><p>No trap rule matched an event in {{ range_text(window) }}.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="panel span-12">
+    {{ m.panel_header('Latest candidate rules', 'Detections drafted by mcpot rules extract from repeated payloads', '/rules', candidate_count ~ ' waiting for review') }}
+    {% if candidates %}
+    <table data-nav>
+      <thead><tr><th>Candidate</th><th>Source</th><th>Pattern</th><th class="num">Events</th><th class="num">Sessions</th><th>Last seen</th><th></th></tr></thead>
+      <tbody>
+        {% for c in candidates %}
+        {% set prov = c.rule.provenance if c.rule else none %}
+        <tr data-href="/rules/{{ c.id }}">
+          <td><a class="mono" href="/rules/{{ c.id }}">{{ c.id }}</a></td>
+          <td>{{ c.source }}</td>
+          <td class="mono cell-clip" title="{{ vis(c.pattern) }}">{{ vis(c.pattern) }}</td>
+          <td class="num">{{ (prov.events or prov.event_ids|length) if prov else '-' }}</td>
+          <td class="num">{{ prov.sessions if prov else '-' }}</td>
+          <td class="muted">{{ ago(prov.last_seen.timestamp(), now) if prov else '-' }}</td>
+          <td class="num"><a class="btn btn-small" href="/rules/{{ c.id }}">Review</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty"><p class="empty-title">No candidate rules</p><p><code>mcpot rules extract</code> writes them to <code>{{ settings.rules_dir }}/candidates/</code> once a tool-call argument or probe path repeats across sessions.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

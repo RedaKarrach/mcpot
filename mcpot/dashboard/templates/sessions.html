@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Sessions{% endblock %}
+{% block crumbs %}<span class="sep">/</span><span aria-current="page">Sessions</span>{% endblock %}
+
+{% macro sort_head(key, label, numeric=False) -%}
+{% set current = sq.sort == key %}
+{% set next_dir = 'asc' if current and sq.descending else 'desc' %}
+<th{% if numeric %} class="num"{% endif %}><a href="{{ url('/sessions', query, sort=key, dir=next_dir, page=None, partial=None) }}"{% if current %} aria-sort="{{ 'descending' if sq.descending else 'ascending' }}"{% endif %}>{{ label }}{{ m.icon(('sort-down' if sq.descending else 'sort-up') if current else 'sort') }}</a></th>
+{%- endmacro %}
+
+{% macro choice(name, label, options, value, fmt=none) -%}
+<label class="field"><span>{{ label }}</span>
+<select name="{{ name }}">
+  <option value="">Any</option>
+  {% for option in options %}
+  <option value="{{ option }}"{% if option == value %} selected{% endif %}>{{ fmt(option) if fmt else option|capitalize }}</option>
+  {% endfor %}
+</select></label>
+{%- endmacro %}
+
+{% macro text(name, label, value, hint) -%}
+<label class="field"><span>{{ label }}</span><input name="{{ name }}" value="{{ value }}" placeholder="{{ hint }}" spellcheck="false" autocomplete="off"></label>
+{%- endmacro %}
+
+{% block main %}
+{% set active = sq.filters() %}
+<div class="page-header">
+  <div>
+    <h1>Sessions</h1>
+    <p class="subtitle"><span data-count>{{ result.total }} {{ 'session' if result.total == 1 else 'sessions' }}</span> active in {{ range_text(window) }}</p>
+  </div>
+  <div class="page-actions">
+    <label class="switch" title="Reload the rows every 10 seconds"><input type="checkbox" id="live"><span class="switch-track" aria-hidden="true"></span>Auto-refresh</label>
+  </div>
+</div>
+
+{% if sq.problems %}
+<div class="callout callout-danger" role="alert">{{ m.icon('alert') }}<div>Ignored: {{ sq.problems|join('; ') }}</div></div>
+{% endif %}
+
+<section class="panel">
+  <form class="filterbar" method="get" action="/sessions" data-autosubmit>
+    {% for key, value in range_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <input type="hidden" name="sort" value="{{ sq.sort }}">
+    <input type="hidden" name="dir" value="{{ 'desc' if sq.descending else 'asc' }}">
+    {{ choice('class', 'Class', CLASSES + ('pending',), sq.label, class_name) }}
+    {{ choice('severity', 'Min. severity', SEVERITIES, sq.severity) }}
+    {{ choice('tools', 'Tool calls', ('yes', 'no'), sq.tools) }}
+    {{ choice('canary', 'Canary', ('yes', 'no'), sq.canary) }}
+    {{ choice('tokens', 'Honeytokens', ('served', 'reused'), sq.tokens) }}
+    {{ text('ip', 'Source IP', sq.ip, 'any address') }}
+    {{ text('rule', 'Rule', sq.rule, 'rule ID') }}
+    {{ text('technique', 'Technique', sq.technique, 'technique ID') }}
+    {{ text('q', 'Text', sq.q, 'client, UA, ID') }}
+    <button type="submit" class="btn">{{ m.icon('filter') }}<span>Apply</span></button>
+  </form>
+  {% if active %}
+  <div class="chips">
+    <span class="chips-label">Filters</span>
+    {% for key, value in active.items() %}
+    <span class="chip"><span class="chip-key">{{ FILTER_LABELS.get(key, key) }}:</span><span class="chip-value">{{ class_name(value) if key == 'class' else value|capitalize if key in ('severity', 'tools', 'canary', 'tokens') else value }}</span><a href="{{ drop('/sessions', query, key) }}" aria-label="Remove the {{ FILTER_LABELS.get(key, key) }} filter" title="Remove">{{ m.icon('close') }}</a></span>
+    {% endfor %}
+    <a class="clear" href="{{ url('/sessions', range_params) }}">Clear all</a>
+  </div>
+  {% endif %}
+  <table class="table sticky fixed sessions" data-nav data-partial="{{ url('/sessions', query, partial='rows') }}">
+    <colgroup>
+      <col class="w-time"><col class="w-ip"><col class="w-class"><col class="w-conf"><col>
+      <col class="w-tools"><col class="w-dec"><col class="w-sev"><col class="w-rules"><col class="w-mitre"><col class="w-events">
+    </colgroup>
+    <thead>
+      <tr>
+        {{ sort_head('last_seen', 'Last seen') }}
+        {{ sort_head('ip', 'Source IP') }}
+        {{ sort_head('class', 'Class') }}
+        {{ sort_head('confidence', 'Conf.', True) }}
+        {{ sort_head('client', 'Client') }}
+        {{ sort_head('tools', 'Tools', True) }}
+        {{ sort_head('canary', 'Deception') }}
+        {{ sort_head('severity', 'Severity') }}
+        <th>Rules</th>
+        <th>ATLAS / ATT&amp;CK</th>
+        {{ sort_head('events', 'Events', True) }}
+      </tr>
+    </thead>
+    {% include "_tbody.html" %}
+  </table>
+  {{ m.pager(result, 'sessions') }}
+  <div class="panel-footer">Min. severity keeps sessions with a finding at that level or above. Deception shows canary page hits and requests that carried a honeytoken served to another session. Class <em>Pending</em> means the classifier has not run on the session yet.</div>
+</section>
+{% endblock %}

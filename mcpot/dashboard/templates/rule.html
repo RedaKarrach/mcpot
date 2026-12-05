@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set rule = view.rule %}
+{% set prov = rule.provenance if rule else none %}
+{% block title %}{{ view.id }}{% endblock %}
+{% block crumbs %}<span class="sep">/</span><a href="/rules">Rule review</a><span class="sep">/</span><span aria-current="page" class="mono">{{ view.id }}</span>{% endblock %}
+{% block main %}
+<div class="page-header">
+  <div>
+    <h1><span class="mono">{{ view.id }}</span>{% if rule %} {{ m.sev(rule.severity.value) }}{% endif %}</h1>
+    <p class="subtitle">{% if rule %}{{ rule.title }}{% else %}Candidate file <code>{{ view.path.name }}</code>{% endif %}</p>
+  </div>
+  <div class="page-actions"><a class="btn" href="/rules">{{ m.icon('back') }}<span>All candidates</span></a></div>
+</div>
+
+{% if error %}
+<div class="callout callout-danger" role="alert">{{ m.icon('alert') }}<div>{{ error }}</div></div>
+{% endif %}
+{% if rule is none %}
+<div class="callout callout-danger" role="alert">{{ m.icon('alert') }}<div>This file does not load as a rule. Fix it by hand, or run <code>mcpot rules validate --include-candidates {{ view.path }}</code> to see why.</div></div>
+{% endif %}
+
+<div class="review">
+  <section class="panel">
+    {{ m.panel_header('Candidate rule', view.path.name ~ (', edited by hand' if view.edited else '')) }}
+    <pre class="code yaml">{{ yaml_html(text) }}</pre>
+  </section>
+
+  <div class="stack">
+    <section class="panel">
+      {% set sub %}{% if prov %}{{ rows|length }} matching {{ 'payload' if rows|length == 1 else 'payloads' }} from {{ prov.sessions }} {{ 'session' if prov.sessions == 1 else 'sessions' }}{% if (prov.events or 0) > prov.event_ids|length %}, sample of {{ prov.event_ids|length }} of {{ prov.events }} events{% endif %}{% endif %}{% endset %}
+      {{ m.panel_header('Evidence', sub) }}
+      {% if rows %}
+      <ol class="evidence">
+        {% for row in rows %}
+        {% set e = row.event %}
+        <li>
+          <div class="meta">
+            <a class="mono" href="/sessions/{{ e.session_id }}#e{{ e.id }}">{{ e.session_id[:8] }}</a>
+            {{ m.cls(labels.get(e.session_id)) }}
+            <span>{{ utc(e.ts) }}</span>
+            <span class="mono">{{ vis(e.rpc_method or e.http_method, True) }}{% if e.tool_name %} {{ vis(e.tool_name, True) }}{% endif %}</span>
+            <span class="mono">{{ vis(row.field, True) }}</span>
+            <span class="mono">{{ vis(e.source_ip, True) }}</span>
+          </div>
+          <div class="payload hl-{{ rule.severity.value if rule else 'info' }}">{{ marked(row.text, row.start, row.end) }}</div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <div class="empty"><p>
+        {% if prov and missing %}None of the {{ prov.event_ids|length }} events behind this candidate are in <code>{{ settings.data_dir }}/trap.db</code> any more: retention purged them, or the candidate came from another trap.
+        {% else %}No stored event matches this candidate's pattern. If the file was edited, the pattern may no longer match what the trap captured.{% endif %}
+      </p></div>
+      {% endif %}
+      {% if rows and missing %}
+      <div class="panel-footer">{{ missing }} of the events behind this candidate are no longer in the trap database.</div>
+      {% endif %}
+    </section>
+
+    {% if rule %}
+    <section class="panel">
+      {{ m.panel_header('Promote', 'Same as mcpot rules promote ' ~ view.id) }}
+      <form class="panel-body form-stack" method="post" action="/rules/{{ view.id }}/promote">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="form-grid">
+          <label class="field"><span>Severity</span>
+            <select name="severity">{% for s in SEVERITIES %}<option value="{{ s }}"{% if s == form.severity %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}</select>
+          </label>
+          <label class="field"><span>Precision</span>
+            <select name="precision">{% for p in ('low', 'medium', 'high') %}<option value="{{ p }}"{% if p == form.precision %} selected{% endif %}>{{ p|capitalize }}</option>{% endfor %}</select>
+          </label>
+          <label class="field"><span>Status</span>
+            <select name="status">{% for st in ('experimental', 'stable') %}<option value="{{ st }}"{% if st == form.status %} selected{% endif %}>{{ st|capitalize }}</option>{% endfor %}</select>
+          </label>
+        </div>
+        <div class="form-grid two">
+          <label class="field"><span>MITRE ATLAS</span>
+            <select name="atlas" multiple size="6">{% for tid, title in ATLAS.items() %}<option value="{{ tid }}"{% if tid in form.atlas %} selected{% endif %}>{{ tid }} {{ title }}</option>{% endfor %}</select>
+          </label>
+          <label class="field"><span>MITRE ATT&amp;CK</span>
+            <select name="attack" multiple size="6">{% for tid, title in ATTACK.items() %}<option value="{{ tid }}"{% if tid in form.attack %} selected{% endif %}>{{ tid }} {{ title }}</option>{% endfor %}</select>
+          </label>
+        </div>
+        <p class="hint">Only IDs from the verified registry are offered. The suggestion follows the candidate's source; check it against the evidence before promoting. Ctrl-click to choose more than one. IDs already in the candidate file are kept.</p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">{{ m.icon('check') }}<span>Promote</span></button>
+          <span class="hint">Writes <code>{{ settings.rules_dir }}/MCPOT-nnn-{{ view.name }}.yaml</code> and removes the candidate.</span>
+        </div>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+      {{ m.panel_header('Reject', 'Same as mcpot rules reject ' ~ view.id) }}
+      <form class="panel-body form-stack" method="post" action="/rules/{{ view.id }}/reject">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field"><span>Reason, kept in the file</span><input name="reason" maxlength="500" placeholder="optional"></label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-danger">{{ m.icon('close') }}<span>Reject</span></button>
+          <span class="hint">Moves the file to <code>{{ settings.rules_dir }}/candidates/rejected/</code>; extract stops suggesting this pattern.</span>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

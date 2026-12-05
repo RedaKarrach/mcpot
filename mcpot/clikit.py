@@ -32,19 +32,23 @@ def load_rules_or_exit(
     try:
         return load_rules(paths or None, include_candidates=include_candidates)
     except RuleLoadError as exc:
-        for error in exc.errors:
-            err_console.print(
-                Text.assemble(
-                    ("error ", "bold #FF4D4F"),
-                    (display_path(error.path), "bold"),
-                    "  ",
-                    error.message,
-                ),
-                soft_wrap=True,
-            )
-        noun = "problem" if len(exc.errors) == 1 else "problems"
-        err_console.print(f"{len(exc.errors)} {noun} found")
+        print_rule_errors(exc)
         raise typer.Exit(code=exit_code) from None
+
+
+def print_rule_errors(exc: RuleLoadError) -> None:
+    for error in exc.errors:
+        err_console.print(
+            Text.assemble(
+                ("error ", "bold #FF4D4F"),
+                (display_path(error.path), "bold"),
+                "  ",
+                error.message,
+            ),
+            soft_wrap=True,
+        )
+    noun = "problem" if len(exc.errors) == 1 else "problems"
+    err_console.print(f"{len(exc.errors)} {noun} found")
 
 
 def print_wide(renderable: RenderableType, min_width: int) -> None:

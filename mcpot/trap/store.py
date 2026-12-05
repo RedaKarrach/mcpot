@@ -13,6 +13,8 @@ the trap writes. Tables:
 * ``mcp_sessions``: ``Mcp-Session-Id`` values issued at ``initialize``.
 * ``honeytokens`` and ``token_hits``: tokens served, and every later request
   that carried one.
+* ``meta``: small JSON values the trap keeps about itself, such as its
+  heartbeat, which the dashboard reads to show whether the trap is running.
 
 Stored text comes from untrusted visitors. Readers must treat every column as
 data: escape it for HTML and terminals, never evaluate it.
@@ -139,6 +141,11 @@ CREATE TABLE IF NOT EXISTS token_hits (
 );
 CREATE INDEX IF NOT EXISTS token_hits_token ON token_hits (token);
 CREATE INDEX IF NOT EXISTS token_hits_session ON token_hits (session_id);
+
+CREATE TABLE IF NOT EXISTS meta (
+    key              TEXT PRIMARY KEY,
+    value            TEXT NOT NULL
+);
 """
 
 
@@ -310,6 +317,11 @@ class Store:
         self._conn = conn
         self._lock = threading.Lock()
 
+    @property
+    def has_findings(self) -> bool:
+        """False on a database from a build before trap rules (read-only readers only)."""
+        return self._has_findings
+
     def close(self) -> None:
         with self._lock:
             self._conn.close()
@@ -328,6 +340,37 @@ class Store:
     def _query(self, sql: str, params: Sequence[Any] = ()) -> list[sqlite3.Row]:
         with self._lock:
             return list(self._conn.execute(sql, params).fetchall())
+
+    def select(self, sql: str, params: Sequence[Any] = ()) -> list[sqlite3.Row]:
+        """Run one read query (``SELECT`` or ``WITH``) for a reader such as the dashboard.
+
+        Values go in ``params``, never into ``sql``.
+        """
+        head = sql.lstrip().split(None, 1)[0].upper() if sql.strip() else ""
+        if head not in ("SELECT", "WITH") or ";" in sql:
+            raise ValueError("select() runs a single SELECT or WITH query")
+        return self._query(sql, params)
+
+    # -- meta ---------------------------------------------------------------
+
+    def set_meta(self, key: str, value: dict[str, Any]) -> None:
+        with self._tx() as conn:
+            conn.execute(
+                "INSERT INTO meta (key, value) VALUES (?, ?)"
+                " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                (key, json.dumps(value, ensure_ascii=False)),
+            )
+
+    def meta(self, key: str) -> dict[str, Any] | None:
+        """A stored value, or None (also on a database from a build without ``meta``)."""
+        try:
+            rows = self._query("SELECT value FROM meta WHERE key = ?", (key,))
+        except sqlite3.OperationalError:
+            return None
+        if not rows:
+            return None
+        value = json.loads(rows[0]["value"])
+        return value if isinstance(value, dict) else None
 
     # -- sessions -----------------------------------------------------------
 
@@ -602,13 +645,14 @@ class Store:
             "SELECT * FROM sessions WHERE last_seen >= ? ORDER BY last_seen DESC LIMIT ?",
             (since or 0.0, limit),
         )
-        return self._with_summaries([dict(r) for r in rows])
+        return self.with_summaries([dict(r) for r in rows])
 
     def session(self, session_id: str) -> dict[str, Any] | None:
         rows = self._query("SELECT * FROM sessions WHERE id = ?", (session_id,))
-        return self._with_summaries([dict(rows[0])])[0] if rows else None
+        return self.with_summaries([dict(rows[0])])[0] if rows else None
 
-    def _with_summaries(self, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def with_summaries(self, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Add each session's decoded reasons, highest severity, rule ids and MITRE ids."""
         summaries = self.session_summaries([s["id"] for s in sessions])
         for session in sessions:
             session["reasons"] = json.loads(session["reasons"]) if session.get("reasons") else []
@@ -704,6 +748,17 @@ class Store:
             event["token_hits"] = carried.get(event["id"], [])
             event["findings"] = found.get(event["id"], [])
         return events
+
+    def events_by_id(self, event_ids: Sequence[int]) -> list[dict[str, Any]]:
+        """Events with these ids, oldest first; ids no longer stored are left out."""
+        rows: list[sqlite3.Row] = []
+        ids = [int(i) for i in event_ids]
+        for start in range(0, len(ids), 500):
+            chunk = ids[start : start + 500]
+            marks = ",".join("?" * len(chunk))
+            sql = f"SELECT * FROM events WHERE id IN ({marks})"  # noqa: S608 - placeholders only
+            rows += self._query(sql, chunk)
+        return sorted((event_dict(r) for r in rows), key=lambda e: (e["ts"], e["id"]))
 
     def tokens(self, session_id: str) -> list[dict[str, Any]]:
         rows = self._query(

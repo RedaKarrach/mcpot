@@ -17,7 +17,7 @@ from rich.table import Table
 from rich.text import Text
 
 from mcpot.audit.report import visible
-from mcpot.clikit import console, display_path, error, load_rules_or_exit, print_wide
+from mcpot.clikit import console, display_path, error, print_rule_errors, print_wide
 from mcpot.engine import Rule, RuleLoadError, bundled_rules_dir
 from mcpot.engine.loader import CANDIDATES_DIR, parse_rule_file
 from mcpot.engine.mitre import ATLAS_TECHNIQUES, ATTACK_TECHNIQUES
@@ -31,6 +31,7 @@ from mcpot.engine.rulefiles import (
     promote,
     public_addresses,
     reject,
+    reviewed_rules,
 )
 from mcpot.trap.commands import DataDirOpt, open_store
 from mcpot.trap.extractor import (
@@ -66,18 +67,12 @@ _SOURCE_LABEL: Mapping[Source, str] = {"tool_args": "tool args", "path": "probe 
 
 
 def _reviewed(rules_dir: Path) -> list[Rule]:
-    """The bundled rules, and the reviewed rules in ``rules_dir`` when it is another folder.
-
-    A rule in ``rules_dir`` replaces the bundled rule with the same id, so a
-    folder that holds a copy of the bundled rules works too.
-    """
-    bundled = bundled_rules_dir()
-    merged = {rule.id: rule for rule in load_rules_or_exit([bundled], False, exit_code=2)}
-    if rules_dir.is_dir() and rules_dir.resolve() != bundled.resolve():
-        merged.update(
-            (rule.id, rule) for rule in load_rules_or_exit([rules_dir], False, exit_code=2)
-        )
-    return sorted(merged.values(), key=lambda rule: rule.id)
+    """:func:`reviewed_rules`, or print every problem and exit 2."""
+    try:
+        return reviewed_rules(rules_dir)
+    except RuleLoadError as exc:
+        print_rule_errors(exc)
+        raise typer.Exit(code=2) from None
 
 
 def _warn(message: str | Text) -> None:

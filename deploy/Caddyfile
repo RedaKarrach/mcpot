@@ -4,6 +4,10 @@
 # host name, for local testing. Set it to a domain name (trap.example.org) and
 # Caddy obtains and renews a TLS certificate for it; ports 80 and 443 must be
 # reachable from the internet for that.
+#
+# The second site, :8081, is the dashboard. docker-compose.yml publishes it on
+# the host's loopback address only; reach it through an SSH tunnel
+# (docs/DEPLOY.md). It is plain HTTP inside the tunnel.
 
 {
 	admin off
@@ -27,6 +31,16 @@
 		# Caddy replaces any X-Forwarded-For sent by the visitor with the real
 		# client address, which the trap trusts from this proxy only.
 		# Keep one Server header (Caddy's), as a real deployment would show.
+		header_down -Server
+	}
+}
+
+:8081 {
+	# Dashboard forms are a few KiB; the dashboard refuses more than 16 KiB.
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy dashboard:8081 {
 		header_down -Server
 	}
 }

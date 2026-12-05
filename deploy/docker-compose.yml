@@ -1,11 +1,12 @@
-# mcpot trap behind Caddy. Run from this directory:
-#   cp .env.example .env    # then edit it
+# mcpot trap and dashboard behind Caddy. Run from this directory:
+#   cp .env.example .env    # then set MCPOT_DASHBOARD_TOKEN (and MCPOT_SITE)
 #   docker compose up -d --build
 #
-# The trap sits on an internal network with no route out: it can answer
-# visitors through Caddy but cannot open connections to anything else.
-# Caddy is the only service with a published port and outbound access (for
-# ACME certificates).
+# The trap and the dashboard each sit on their own internal network with no
+# route out: they answer through Caddy but cannot open connections to
+# anything else, and the trap cannot reach the dashboard. Caddy is the only
+# service with published ports and outbound access (for ACME certificates).
+# The dashboard's port is published on the host's loopback address only.
 
 name: mcpot
 
@@ -47,6 +48,8 @@ services:
     ports:
       - "${MCPOT_HTTP_PORT:-80}:80"
       - "${MCPOT_HTTPS_PORT:-443}:443"
+      # Loopback only: the dashboard is for the operator, through an SSH tunnel.
+      - "127.0.0.1:${MCPOT_DASHBOARD_PORT:-8081}:8081"
     environment:
       MCPOT_SITE: ${MCPOT_SITE:-:80}
     volumes:
@@ -66,6 +69,49 @@ services:
       edge: {}
       trapnet:
         ipv4_address: 172.30.0.10
+      dashnet: {}
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  dashboard:
+    # Same image as the trap; the build is cached, and stops compose from
+    # trying to pull mcpot:local.
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: mcpot:local
+    restart: unless-stopped
+    depends_on: [trap]
+    command: ["dashboard", "--host", "0.0.0.0", "--port", "8081", "--rules-dir", "/rules"]
+    environment:
+      MCPOT_DASHBOARD_TOKEN: ${MCPOT_DASHBOARD_TOKEN:?set MCPOT_DASHBOARD_TOKEN in .env (see .env.example)}
+      MCPOT_DASHBOARD_NAME: ${MCPOT_DASHBOARD_NAME:-mcpot}
+      MCPOT_REPORTS_DIR: /reports
+    volumes:
+      # The dashboard opens trap.db read-only (SQLite mode=ro). The volume is
+      # mounted read-write because a WAL-mode reader needs the -shm file.
+      - trap-data:/data
+      # Promote and Reject write here; `mcpot rules extract` fills candidates/.
+      - rules:/rules
+      # JSON audit reports to show, dropped in deploy/reports/ on the host.
+      - ./reports:/reports:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8081), 2).close()"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    networks:
+      dashnet: {}
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -76,9 +122,12 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/24
+  dashnet:
+    internal: true
   edge: {}
 
 volumes:
   trap-data:
+  rules:
   caddy-data:
   caddy-config:

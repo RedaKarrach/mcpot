@@ -1,0 +1,90 @@
+{# Small pieces shared by the pages. Import with context. #}
+
+{% macro icon(name, extra='') -%}
+<svg class="icon{% if extra %} {{ extra }}{% endif %}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+
+{# The mark: a honeycomb cell. Inline (not <use>) so CSS can colour both parts. #}
+{% macro logo() -%}
+<svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mark-cell" d="M12 1.8l8.8 5.1v10.2L12 22.2l-8.8-5.1V6.9z"/><path class="mark-core" d="M12 8.2l3.3 1.9v3.8L12 15.8l-3.3-1.9v-3.8z"/></svg>
+{%- endmacro %}
+
+{# Severity: a coloured dot beside the label. The colour never carries meaning alone. #}
+{% macro sev(level) -%}
+<span class="sev sev-{{ level }}"><span class="dot" aria-hidden="true"></span>{{ level|capitalize }}</span>
+{%- endmacro %}
+
+{# Session class: a neutral badge with the class colour as a swatch. #}
+{% macro cls(label) -%}
+<span class="cls cls-{{ label or 'pending' }}"><span class="swatch" aria-hidden="true"></span>{{ class_name(label) }}</span>
+{%- endmacro %}
+
+{% macro confidence(value) -%}
+{{ '%.2f'|format(value) if value is not none else '-' }}
+{%- endmacro %}
+
+{# Technique IDs, each a link to the sessions that show it. #}
+{% macro tids(ids) -%}
+{% for tid in ids %}<a class="tag" href="{{ url('/sessions', range_params, technique=tid) }}" title="{{ tid }} {{ technique_name(tid) }}">{{ tid }}</a>{% endfor %}
+{%- endmacro %}
+
+{# Technique IDs with their names; the name links to the MITRE page. #}
+{% macro mitre_list(atlas_ids, attack_ids) -%}
+{% if not atlas_ids and not attack_ids %}<p class="empty-inline">No technique mapped.</p>{% else %}
+<ul class="mitre">
+{% for tid in atlas_ids %}
+  <li><span class="framework">ATLAS</span><a class="tid" href="{{ url('/sessions', range_params, technique=tid) }}">{{ tid }}</a><a class="tname" href="{{ atlas_url(tid) }}" rel="noreferrer noopener" target="_blank">{{ technique_name(tid) }}</a></li>
+{% endfor %}
+{% for tid in attack_ids %}
+  <li><span class="framework">ATT&amp;CK</span><a class="tid" href="{{ url('/sessions', range_params, technique=tid) }}">{{ tid }}</a><a class="tname" href="{{ attack_url(tid) }}" rel="noreferrer noopener" target="_blank">{{ technique_name(tid) }}</a></li>
+{% endfor %}
+</ul>
+{% endif %}
+{%- endmacro %}
+
+{# The empty state for a session table or chart: what is true, and where the trap listens. #}
+{% macro no_sessions(filtered=False, what='sessions') -%}
+<div class="empty">
+  {% if filtered %}
+  <p class="empty-title">No {{ what }} match these filters</p>
+  <p>Nothing in {{ range_text(window) }} matches. <a href="{{ url(path, range_params) }}">Clear the filters</a>.</p>
+  {% else %}
+  <p class="empty-title">No {{ what }} in {{ range_text(window) }}</p>
+  <p>
+  {% if status.state == 'live' %}Trap listening on <code>{{ status.listening }}</code>.
+  {% elif status.state == 'stopped' %}The trap stopped {{ ago(status.heartbeat, now) }}; start it with <code>mcpot trap serve</code>.
+  {% elif status.state == 'missing' %}No trap database yet at <code>{{ settings.data_dir }}/trap.db</code>; start the trap with <code>mcpot trap serve</code>.
+  {% else %}The trap has not reported a heartbeat to <code>{{ settings.data_dir }}/trap.db</code>.
+  {% endif %}
+  </p>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro pager(result, total_label) -%}
+<div class="pager">
+  <span class="pager-count">{% if result.total %}{{ result.first }}&ndash;{{ result.last }} of {{ result.total }}{% else %}0{% endif %} {{ total_label }}</span>
+  {% if result.pages > 1 %}
+  <nav class="pages" aria-label="Pages">
+    {% if result.page > 1 %}<a class="btn btn-small" href="{{ url(path, query, page=result.page - 1, partial=None) }}" rel="prev">Previous</a>{% endif %}
+    {% for n in range([1, result.page - 2]|max, [result.pages, result.page + 2]|min + 1) %}
+    <a class="page-num" href="{{ url(path, query, page=n, partial=None) }}"{% if n == result.page %} aria-current="page"{% endif %}>{{ n }}</a>
+    {% endfor %}
+    {% if result.page < result.pages %}<a class="btn btn-small" href="{{ url(path, query, page=result.page + 1, partial=None) }}" rel="next">Next</a>{% endif %}
+  </nav>
+  {% else %}
+  <span class="pager-count">Page 1 of 1</span>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{# A section heading row inside a panel. #}
+{% macro panel_header(title, sub='', link='', link_text='') -%}
+<header class="panel-header">
+  <div>
+    <h2>{{ title }}</h2>
+    {% if sub %}<p class="panel-sub">{{ sub }}</p>{% endif %}
+  </div>
+  {% if link %}<a class="panel-link" href="{{ link }}">{{ link_text }}{{ icon('chevron-right') }}</a>{% endif %}
+</header>
+{%- endmacro %}

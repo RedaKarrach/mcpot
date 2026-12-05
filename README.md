@@ -119,3 +119,36 @@ candidate files (raw attacker payloads) are git-ignored. Patterns follow the
 shape of the text, not its meaning, so the same attack in different syntax
 gives separate candidates. Details and limits:
 [docs/RULES.md](docs/RULES.md#candidate-rules).
+
+## Dashboard (available now)
+
+```
+export MCPOT_DASHBOARD_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+mcpot dashboard                        # http://127.0.0.1:8081/, sign in with the token
+```
+
+```
+$ mcpot dashboard
+error set MCPOT_DASHBOARD_TOKEN; generate one with: python -c "import secrets; print(secrets.token_urlsafe(32))"
+
+$ mcpot dashboard --data-dir data
+dashboard http://127.0.0.1:8081/  data data\trap.db  rules rules  reports data\reports
+```
+
+Pages: an overview (events per session class over time, class split, top
+source IPs, MITRE techniques, trap rules hit, latest candidates; every
+number links to the matching sessions), a sortable and filterable session
+list that can refresh itself, one session's timeline with every JSON-RPC
+request, its classifier reasons with weights and the honeytokens it was
+served, candidate review next to the captured evidence with Promote and
+Reject, and the JSON audit reports in `--reports` (default
+`<data dir>/reports`, written with `-f json -o`). Keys: `/` search, `j`/`k`
+rows, `g s` sessions, `?` the full list. Light and dark themes; the choice
+is kept per browser.
+
+It opens `trap.db` read-only. The only writes are Promote and Reject, which
+do what `mcpot rules promote` and `mcpot rules reject` do. It listens on
+127.0.0.1 and is meant to be reached through an SSH tunnel
+([docs/DEPLOY.md](docs/DEPLOY.md#dashboard)); never expose it publicly.
+Limits: one shared token and no user accounts, no GeoIP or ASN data (it
+shows source IPs), times in UTC, and the live session list polls every 10 s.
