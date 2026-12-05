@@ -81,13 +81,17 @@ exclude = ["rules/candidates/"]  # trailing slash matters: without it hatch keep
 "rules" = "mcpot/rules"
 
 [tool.hatch.build.targets.sdist]
+# Leading slashes anchor at the root: a bare "README.md" also matches
+# deploy/reports/README.md.
 include = [
-  "mcpot",
-  "rules",
-  "tests",
-  "docs",
-  "README.md",
-  "LICENSE",
+  "/mcpot",
+  "/rules",
+  "/tests",
+  "/docs",
+  "/README.md",
+  "/CHANGELOG.md",
+  "/SECURITY.md",
+  "/LICENSE",
 ]
 exclude = ["rules/candidates/*.yaml", "rules/candidates/*.yml"]
 

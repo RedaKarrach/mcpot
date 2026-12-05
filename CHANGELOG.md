@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to mcpot. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+[Semantic Versioning](https://semver.org/). Before 1.0, a minor version may
+change the rule format or the command line.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-05
+
+First release.
+
+### Added
+
+- **Rule engine.** YAML rules with `regex`, `keyword`, `unicode` and
+  `structural` conditions, a loader that reports every problem in one run,
+  and a registry of verified MITRE ATLAS and ATT&CK IDs. 24 bundled rules:
+  MCPOT-001 to MCPOT-018 for the audit, MCPOT-019 to MCPOT-024 for the trap.
+  `mcpot rules list`, `validate` and `test`.
+- **Audit.** `mcpot audit server` scans what a stdio or Streamable HTTP
+  server advertises without calling any tool. `mcpot audit config` reads MCP
+  client configs (Claude Desktop, Claude Code, Cursor, VS Code and Copilot,
+  Cline, Windsurf and Devin, Gemini CLI, Codex, Zed, Kiro) for plaintext
+  secrets, unpinned packages, plain HTTP and broad filesystem access.
+  `mcpot audit exposure` sends read-only probes to an endpoint you are
+  authorized to test. `mcpot lock` pins tool hashes and later scans report
+  drift. Terminal, JSON and SARIF 2.1.0 output; exit codes 0, 1 and 2.
+- **GitHub Action** (`action.yml`) that audits a repository's client configs
+  and uploads SARIF to code scanning.
+- **Trap.** `mcpot trap serve`: a fake MCP server at `/mcp` with three
+  personas and an AI-canary developer portal at `/`. Tools answer from static
+  fake data with per-session honeytokens; canaries only ask an agent to
+  identify itself. Rate limit, body cap, retention, SQLite store with a
+  daily JSON-lines mirror. `sessions` (now with `--json`), `show`,
+  `classify`, `export`, `token` and `purge`.
+- **Session classifier** with named, weighted signals: scanner, AI agent,
+  MCP client, human or unknown, with the reasons for each label.
+- **Rule extraction.** `mcpot rules extract` turns captured payloads into
+  candidate rules; `promote` (with a verified MITRE mapping) and `reject`
+  close the loop from trap to audit.
+- **Dashboard.** `mcpot dashboard`: read-only views of sessions, timelines,
+  MITRE mapping, candidates (with Promote and Reject) and audit reports,
+  behind a token, on loopback by default. Light and dark themes.
+- **Deployment.** Dockerfile and Docker Compose file (trap, dashboard, Caddy
+  with automatic TLS), hardened containers on internal networks, and a guide
+  for an Oracle Cloud Always Free VM.
+- **CI.** Lint, type checks, tests on Linux and Windows, package build, the
+  action on fixture configs, and an end-to-end run of the compose stack.
+
+### Known limits
+
+- Detections are pattern matches on text. They miss attacks written in other
+  ways and flag some harmless servers.
+- Session labels come from what visitors choose to send and can be steered.
+- Candidate rules follow the shape of payloads, not their meaning.
+- The dashboard has one shared token and no user accounts, and no GeoIP or
+  ASN data.
+
+[Unreleased]: https://github.com/RedaKarrach/mcpot/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/RedaKarrach/mcpot/releases/tag/v0.1.0
