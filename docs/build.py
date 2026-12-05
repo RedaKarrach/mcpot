@@ -94,6 +94,7 @@ def _load_module(name: str, path: Path) -> Any:
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # @dataclass on 3.13 and older looks the module up here
     spec.loader.exec_module(module)
     return module
 

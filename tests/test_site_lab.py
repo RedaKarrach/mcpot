@@ -12,6 +12,7 @@ import importlib.util
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ def _load_build() -> Any:
     spec = importlib.util.spec_from_file_location("mcpot_docs_build", DOCS / "build.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # @dataclass on 3.13 and older looks the module up here
     spec.loader.exec_module(module)
     return module
 
