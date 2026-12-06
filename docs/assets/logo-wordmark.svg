@@ -1,44 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 230" width="1000" height="230" role="img" aria-label="mcpot">
-  <defs>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="3" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <clipPath id="inside"><path d="M66 122 C42 152 48 206 94 218 C116 224 140 224 162 218 C208 206 214 152 190 122 Z"/></clipPath>
-  </defs>
-  <rect width="1000" height="230" rx="36" fill="#07050c"/>
-
-  <!-- mark: a plug dipped into a honey pot -->
-  <g transform="translate(28,14) scale(0.76)">
-    <g clip-path="url(#inside)">
-      <path d="M30 168 C64 158 92 178 128 168 C164 158 192 178 226 168 V240 H30 Z" fill="#ffc857" opacity=".2"/>
-      <path d="M30 168 C64 158 92 178 128 168 C164 158 192 178 226 168" fill="none" stroke="#ffc857" stroke-width="6" stroke-linecap="round" filter="url(#glow)"/>
-    </g>
-    <!-- the plug, dipped into the pot like a honey spoon; its cord runs back out -->
-    <g transform="translate(0,14) rotate(28 150 70)" stroke="#b48cff" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
-      <path d="M150 50 V40 C150 26 164 18 180 20 C194 22 204 16 210 6" fill="none" stroke-width="6"/>
-      <rect x="128" y="50" width="44" height="28" rx="8" fill="#140d22" stroke-width="8"/>
-      <path d="M140 78 V104 M160 78 V104" fill="none" stroke-width="8"/>
-    </g>
-    <!-- the pot -->
-    <path d="M66 122 C42 152 48 206 94 218 C116 224 140 224 162 218 C208 206 214 152 190 122" fill="none" stroke="#b48cff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
-    <rect x="50" y="102" width="156" height="20" rx="9" fill="#140d22" stroke="#b48cff" stroke-width="8" filter="url(#glow)"/>
-    <!-- honey running over the rim -->
-    <g stroke="#ffc857" stroke-linecap="round" filter="url(#glow)">
-      <path d="M82 126 V146" stroke-width="8"/>
-      <path d="M100 126 V134" stroke-width="7"/>
-    </g>
-  </g>
-
-  <text x="252" y="150" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace" font-weight="700" font-size="124" fill="#b48cff" filter="url(#glow)">mcpot</text>
-
-  <!-- motif: one catch (honey) turning into rules (violet) -->
-  <path d="M256 192 H952" fill="none" stroke="#3a2a5e" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="256" cy="192" r="7" fill="#ffc857" filter="url(#glow)"/>
-  <g fill="#b48cff" filter="url(#glow)">
-    <circle cx="430" cy="192" r="7"/>
-    <circle cx="610" cy="192" r="7"/>
-    <circle cx="790" cy="192" r="7"/>
-    <circle cx="952" cy="192" r="7"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" width="860" height="200" role="img" aria-label="mcpot">
+<rect x="0.5" y="0.5" width="859" height="199" rx="24" fill="#120c10" stroke="#2b1d24"/>
+<g transform="translate(205.85,40.0) scale(0.9375)">
+<rect x="0.5" y="0.5" width="127" height="127" rx="28" fill="#1a1217" stroke="#2b1d24"/>
+<path d="M64,18 L104,41 V87 L64,110 L24,87 V41 Z" fill="none" stroke="#d8bb8b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M54,40 V54 M74,40 V54" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M44,54 H84 V66 Q84,80 70,80 H58 Q44,80 44,66 Z" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M64,80 V94" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+  <path transform="translate(365.85,129.9) scale(1.55)" d="M0,0 V-36 M0,-26 Q0,-36 9,-36 Q18,-36 18,-26 V0 M18,-26 Q18,-36 27,-36 Q36,-36 36,-26 V0" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(441.80,129.9) scale(1.55)" d="M26,-25 Q26,-36 14,-36 H12 Q0,-36 0,-24 V-12 Q0,0 12,0 H14 Q26,0 26,-11" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(502.25,129.9) scale(1.55)" d="M12,-36 H14 Q26,-36 26,-24 V-12 Q26,0 14,0 H12 Q0,0 0,-12 V-24 Q0,-36 12,-36 Z M0,-36 V18" fill="none" stroke="#d8bb8b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(562.70,129.9) scale(1.55)" d="M12,-36 H14 Q26,-36 26,-24 V-12 Q26,0 14,0 H12 Q0,0 0,-12 V-24 Q0,-36 12,-36 Z" fill="none" stroke="#d8bb8b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(623.15,129.9) scale(1.55)" d="M7,-50 V-10 Q7,0 17,0 H21 M0,-36 H20" fill="none" stroke="#d8bb8b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
