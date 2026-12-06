@@ -11,6 +11,54 @@ Eight questions, one command each, real output, and a lab that runs the
 audit's rules on a tool description you paste:
 **https://redakarrach.github.io/mcpot/**
 
+## Guard your repo's MCP configs in CI
+
+A `.mcp.json`, `.cursor/mcp.json` or `.vscode/mcp.json` committed to a
+repository decides which programs your team's AI agents start and what they
+can touch. One API key pasted in plain text, one `npx some-server@latest`, one
+server handed the whole disk, and everyone who clones the repo inherits it.
+
+The mcpot action reads those files on every push and pull request and puts
+what it finds in **Security › Code scanning**, next to your other alerts. No
+account, no API key, nothing sent anywhere: it only reads the files.
+
+```yaml
+# .github/workflows/mcpot.yml
+name: mcpot
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: RedaKarrach/mcpot@v0.1.1
+        with:
+          fail-on: high
+```
+
+It flags plaintext secrets, unpinned packages, plain HTTP endpoints and
+whole-disk access in the configs of Claude Desktop, Claude Code, Cursor,
+VS Code and Copilot, Cline, Windsurf, Gemini CLI, Codex, Zed and Kiro.
+
+| Input | Default | What it does |
+|---|---|---|
+| `path` | `.` | Folder to search for client configs, or one config file. |
+| `fail-on` | `high` | Fail the step at or above this severity (`critical`, `high`, `medium`, `low`, `info`, `none`). |
+| `sarif-file` | `mcpot.sarif` | Where to write the SARIF report. |
+| `upload` | `true` | Upload the report to code scanning (needs `security-events: write`). |
+| `python-version` | `3.12` | Python used to run mcpot. |
+
+Outputs: `sarif-file` and `exit-code` (0 clean, 1 findings at or above
+`fail-on`, 2 the audit could not run).
+
+The action is one part of mcpot. The rest, below, scans live MCP servers and
+runs a honeypot that turns what attackers send into new rules.
+
 ## The loop
 
 ```
@@ -44,14 +92,15 @@ serves both sides, so a rule behaves the same in the trap and in the audit.
 ### Install
 
 ```
-pip install mcpot
+pip install "git+https://github.com/RedaKarrach/mcpot@v0.1.1"
 ```
 
-Python 3.11 or newer. From a checkout: `pip install .`
+Python 3.11 or newer. mcpot is not on PyPI yet, so install it from this
+repository, pinned to a release tag. From a checkout: `pip install .`
 
 ```
 $ mcpot --version
-mcpot 0.1.0
+mcpot 0.1.1
 ```
 
 ### Scan a server
@@ -104,7 +153,7 @@ permissions:
   security-events: write
 steps:
   - uses: actions/checkout@v7
-  - uses: RedaKarrach/mcpot@v0.1.0
+  - uses: RedaKarrach/mcpot@v0.1.1
     with:
       path: .
       fail-on: high

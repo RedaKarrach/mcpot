@@ -1,4 +1,4 @@
-name: mcpot audit config
+name: mcpot MCP config audit
 description: >-
   Check the MCP client config files in a repository (.mcp.json, .cursor/mcp.json,
   .vscode/mcp.json and others) for plaintext secrets, unpinned packages and risky

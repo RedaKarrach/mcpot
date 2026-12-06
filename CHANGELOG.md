@@ -7,7 +7,18 @@ change the rule format or the command line.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-06
+
+### Fixed
+
+- Install instructions: mcpot is not on PyPI yet, so the README, the
+  deployment guide and the site now install it from GitHub, pinned to a
+  release tag, instead of `pip install mcpot`.
+
 ### Added
+
+- The GitHub Action is listed on the GitHub Marketplace, with a
+  copy-paste workflow and an input table at the top of the README.
 
 - A project site, https://redakarrach.github.io/mcpot/: eight questions, one
   command each, with real output, and a lab that runs the description rules on
@@ -65,5 +76,6 @@ First release.
 - The dashboard has one shared token and no user accounts, and no GeoIP or
   ASN data.
 
-[Unreleased]: https://github.com/RedaKarrach/mcpot/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/RedaKarrach/mcpot/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/RedaKarrach/mcpot/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/RedaKarrach/mcpot/releases/tag/v0.1.0
