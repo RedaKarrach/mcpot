@@ -1,8 +1,6 @@
 name: mcpot MCP config audit
 description: >-
-  Check the MCP client config files in a repository (.mcp.json, .cursor/mcp.json,
-  .vscode/mcp.json and others) for plaintext secrets, unpinned packages and risky
-  servers, and upload the findings to GitHub code scanning.
+  Audit MCP client configs (.mcp.json, Cursor, VS Code, Claude) for leaked secrets, unpinned packages and risky servers.
 author: Reda Karrach
 branding:
   icon: shield

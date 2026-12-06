@@ -7,6 +7,13 @@ change the rule format or the command line.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-06
+
+### Changed
+
+- The action's description is under 125 characters, the GitHub Marketplace
+  limit, so the action can be listed there.
+
 ## [0.1.1] - 2026-12-06
 
 ### Fixed
@@ -76,6 +83,7 @@ First release.
 - The dashboard has one shared token and no user accounts, and no GeoIP or
   ASN data.
 
-[Unreleased]: https://github.com/RedaKarrach/mcpot/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/RedaKarrach/mcpot/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/RedaKarrach/mcpot/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/RedaKarrach/mcpot/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/RedaKarrach/mcpot/releases/tag/v0.1.0
