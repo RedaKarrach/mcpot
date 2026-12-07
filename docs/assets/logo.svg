@@ -1,7 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256" role="img" aria-label="mcpot logo: an MCP plug in a honeycomb cell">
-<rect x="0.5" y="0.5" width="127" height="127" rx="28" fill="#120c10" stroke="#2b1d24"/>
-<path d="M64,18 L104,41 V87 L64,110 L24,87 V41 Z" fill="none" stroke="#d8bb8b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M54,40 V54 M74,40 V54" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M44,54 H84 V66 Q84,80 70,80 H58 Q44,80 44,66 Z" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M64,80 V94" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="mcpot logo: an MCP plug lowered into a honey pot as bait">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#2a1545"/>
+      <stop offset="1" stop-color="#0d0716"/>
+    </radialGradient>
+    <pattern id="comb" width="48" height="83.14" patternUnits="userSpaceOnUse" patternTransform="translate(8,4)">
+      <path d="M24,0 L48,13.86 V41.57 L24,55.43 L0,41.57 V13.86 Z M24,55.43 V83.14" fill="none" stroke="#ffffff" stroke-opacity=".045" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="pot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#3b1d8f"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c4b0ff"/>
+      <stop offset="1" stop-color="#7c5cf0"/>
+    </linearGradient>
+    <linearGradient id="honey" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd76a"/>
+      <stop offset="1" stop-color="#f29100"/>
+    </linearGradient>
+    <linearGradient id="plug" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f4f0ff"/>
+      <stop offset="1" stop-color="#b9adde"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="tile"><rect x="6" y="6" width="500" height="500" rx="112"/></clipPath>
+  </defs>
+
+  <rect x="6" y="6" width="500" height="500" rx="112" fill="url(#bg)" stroke="#3a2160" stroke-width="2"/>
+  <rect x="6" y="6" width="500" height="500" rx="112" fill="url(#comb)"/>
+
+  <g clip-path="url(#tile)">
+  <!-- warm glow behind the pot -->
+  <ellipse cx="256" cy="330" rx="170" ry="120" fill="#f29100" opacity=".09" filter="url(#glow)"/>
+
+  <!-- the bait line: a cable coming down from outside the frame -->
+  <path d="M520,24 C420,30 340,50 300,86 C284,104 268,112 256,128" fill="none" stroke="#c9bdf5" stroke-width="11" stroke-linecap="round"/>
+
+  <!-- the MCP plug -->
+  <rect x="246" y="120" width="20" height="20" rx="4" fill="#b9adde"/>
+  <rect x="216" y="136" width="80" height="62" rx="16" fill="url(#plug)"/>
+  <rect x="226" y="150" width="60" height="6" rx="3" fill="#8b7fc0" opacity=".6"/>
+  <rect x="232" y="196" width="12" height="40" rx="4" fill="#e6e0ff"/>
+  <rect x="268" y="196" width="12" height="40" rx="4" fill="#e6e0ff"/>
+
+  <!-- pot body -->
+  <path d="M146,252 C112,318 128,440 256,446 C384,440 400,318 366,252 Z" fill="url(#pot)"/>
+  <path d="M168,282 C150,330 160,392 204,420" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="14" stroke-linecap="round"/>
+  <!-- honeycomb badge on the belly -->
+  <path d="M256,322 L284,338 V370 L256,386 L228,370 V338 Z" fill="#2a1466" stroke="#ffd76a" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M256,338 L270,346 V362 L256,370 L242,362 V346 Z" fill="#ffd76a"/>
+
+  <!-- rim -->
+  <rect x="134" y="222" width="244" height="40" rx="20" fill="url(#rim)"/>
+
+  <!-- honey surface (the plug's prongs sink into it) and overflow drips -->
+  <ellipse cx="256" cy="230" rx="104" ry="14" fill="#f5a300"/>
+  <path d="M152,232 H360
+           C372,232 376,240 372,252
+           C368,262 362,262 360,276 C358,290 346,290 346,276 C346,264 340,262 330,262
+           H292 C284,262 282,268 282,280 C282,296 270,296 270,280 C270,270 266,262 258,262
+           H212 C200,262 196,270 196,290 C196,316 180,316 180,290 C180,272 176,262 166,262
+           H152 C140,262 136,250 140,242 C142,236 146,232 152,232 Z" fill="url(#honey)"/>
+  <ellipse cx="188" cy="338" rx="9" ry="12" fill="url(#honey)"/>
+  <path d="M170,240 H230" stroke="#fff3c4" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+  </g>
 </svg>

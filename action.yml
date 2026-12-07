@@ -3,8 +3,8 @@ description: >-
   Audit MCP client configs (.mcp.json, Cursor, VS Code, Claude) for leaked secrets, unpinned packages and risky servers.
 author: Reda Karrach
 branding:
-  icon: shield
-  color: orange
+  icon: droplet
+  color: purple
 
 inputs:
   path:

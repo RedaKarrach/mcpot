@@ -42,7 +42,7 @@
         { k: '1', label: 'is the token printed anywhere?', run: function () {
           return { say: 'No. A finding keeps at most the first four characters of a secret, then eight stars, and the terminal, JSON and SARIF reports all get the masked copy.' }; } },
         { k: '2', label: 'run it on every pull request', run: function () {
-          return { out: 'permissions:\n  contents: read\n  security-events: write\nsteps:\n  - uses: actions/checkout@v7\n  - uses: RedaKarrach/mcpot@v0.1.2\n    with:\n      path: .\n      fail-on: high',
+          return { out: 'permissions:\n  contents: read\n  security-events: write\nsteps:\n  - uses: actions/checkout@v7\n  - uses: RedaKarrach/mcpot@v0.1.3\n    with:\n      path: .\n      fail-on: high',
             say: 'The bundled GitHub Action audits the repository\'s client configs and uploads the findings to code scanning, where they show up on the pull request.' }; } }
       ] },
 

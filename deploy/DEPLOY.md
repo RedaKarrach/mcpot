@@ -149,7 +149,7 @@ that binding, not the firewall, is what keeps the dashboard private.
 ### 5. Start mcpot
 
 ```
-git clone --branch v0.1.2 --depth 1 https://github.com/RedaKarrach/mcpot.git
+git clone --branch v0.1.3 --depth 1 https://github.com/RedaKarrach/mcpot.git
 cd mcpot/deploy
 cp .env.example .env
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
@@ -243,7 +243,7 @@ Container logs use the `json-file` driver capped at three files of 10 MB.
 ## Without Docker
 
 ```
-pip install "git+https://github.com/RedaKarrach/mcpot@v0.1.2"
+pip install "git+https://github.com/RedaKarrach/mcpot@v0.1.3"
 mcpot trap serve --host 0.0.0.0 --port 8080 --data-dir /var/lib/mcpot
 ```
 

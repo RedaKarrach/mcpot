@@ -7,6 +7,12 @@ change the rule format or the command line.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-07
+
+### Changed
+
+- New logo, README banner and social preview, and a new Marketplace icon (droplet, purple). No change to what the tool does.
+
 ## [0.1.2] - 2026-12-06
 
 ### Changed
@@ -83,7 +89,8 @@ First release.
 - The dashboard has one shared token and no user accounts, and no GeoIP or
   ASN data.
 
-[Unreleased]: https://github.com/RedaKarrach/mcpot/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/RedaKarrach/mcpot/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/RedaKarrach/mcpot/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/RedaKarrach/mcpot/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/RedaKarrach/mcpot/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/RedaKarrach/mcpot/releases/tag/v0.1.0

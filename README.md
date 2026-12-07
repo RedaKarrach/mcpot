@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/RedaKarrach/mcpot/main/docs/assets/logo-wordmark.svg" width="860" alt="mcpot"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/RedaKarrach/mcpot/main/docs/assets/logo-wordmark.png" width="860" alt="mcpot: MCP honeypot and MCP security auditor"></p>
 
 # mcpot
 
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: RedaKarrach/mcpot@v0.1.2
+      - uses: RedaKarrach/mcpot@v0.1.3
         with:
           fail-on: high
 ```
@@ -92,7 +92,7 @@ serves both sides, so a rule behaves the same in the trap and in the audit.
 ### Install
 
 ```
-pip install "git+https://github.com/RedaKarrach/mcpot@v0.1.2"
+pip install "git+https://github.com/RedaKarrach/mcpot@v0.1.3"
 ```
 
 Python 3.11 or newer. mcpot is not on PyPI yet, so install it from this
@@ -100,7 +100,7 @@ repository, pinned to a release tag. From a checkout: `pip install .`
 
 ```
 $ mcpot --version
-mcpot 0.1.2
+mcpot 0.1.3
 ```
 
 ### Scan a server
@@ -153,7 +153,7 @@ permissions:
   security-events: write
 steps:
   - uses: actions/checkout@v7
-  - uses: RedaKarrach/mcpot@v0.1.2
+  - uses: RedaKarrach/mcpot@v0.1.3
     with:
       path: .
       fail-on: high
