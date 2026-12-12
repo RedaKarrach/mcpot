@@ -56,6 +56,18 @@ def _show(store: Store, session_id: str, trap_session_id: str, channel: str, ts:
     return token
 
 
+def _ended(store: Store, session_id: str) -> float | None:
+    """When the session's last request from an earlier import ended, if there was one.
+
+    The analyst imports every few seconds, so an agent's next tool call often
+    arrives in a later import than the request it answers.
+    """
+    for event in reversed(store.events(session_id)):
+        if event["kind"] in ("request", "tool_call", "canary"):
+            return float(event["ts"]) + float(event["data"].get("duration_ms") or 0) / 1000
+    return None
+
+
 def import_trap(store: Store, trap: TrapStore, *, tool_canary: bool = False) -> dict[str, int]:
     """Import trap events newer than the cursor. Returns counts for the log.
 
@@ -73,14 +85,16 @@ def import_trap(store: Store, trap: TrapStore, *, tool_canary: bool = False) -> 
             (cursor, BATCH),
         )
     ]
-    last_end: dict[str, float] = {}
+    last_end: dict[str, float | None] = {}
     for row in rows:
         session_id = _session(store, trap, str(row["session_id"]))
         cursor = int(row["id"])
         if session_id is None:
             continue
         ts = float(row["ts"])
-        previous = last_end.get(session_id)
+        if session_id not in last_end:
+            last_end[session_id] = _ended(store, session_id)
+        previous = last_end[session_id]
         latency = None if previous is None else max(0.0, ts - previous)
         last_end[session_id] = ts + float(row["duration_ms"] or 0) / 1000
         if row["kind"] == "canary":
@@ -128,6 +142,7 @@ def import_trap(store: Store, trap: TrapStore, *, tool_canary: bool = False) -> 
                 "args": parsed_args,
                 "path": row["path"],
                 "status": row["status"],
+                "duration_ms": row["duration_ms"],
                 "chunks": 1,
                 "length": len(args or ""),
                 "tags": ["mcp_tool_call"] if kind == "tool_call" else [],

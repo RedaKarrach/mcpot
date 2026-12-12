@@ -97,6 +97,26 @@ def test_web_visitor_without_a_user_agent_leans_script(tmp_path: Path) -> None:
     assert result.label == "script"
 
 
+def mcp_visit(recorder, ip: str, gaps: list[float]) -> str:  # type: ignore[no-untyped-def]
+    """An MCP client's handshake, its tool list, then tool calls ``gaps`` seconds apart."""
+    session_id, _ = recorder.session("mcp", ip, "agent/1.0")
+    steps = [("initialize", 0.0), ("notifications/initialized", 0.05), ("tools/list", 0.05)]
+    steps += [("tools/call", gap) for gap in gaps]
+    for method, gap in steps:
+        kind = "tool_call" if method == "tools/call" else "request"
+        now = recorder.clock.advance(gap)
+        recorder.store.add_event(session_id, now, "mcp", kind, {"method": method}, latency=gap)
+    return session_id
+
+
+def test_the_mcp_handshake_is_not_a_burst(tmp_path: Path) -> None:
+    recorder = make_recorder(tmp_path)
+    agent = judge(recorder, mcp_visit(recorder, "192.0.2.30", [18.0, 25.0, 21.0]))
+    assert "burst" not in agent.signals
+    script = judge(recorder, mcp_visit(recorder, "192.0.2.31", [0.05, 0.05, 0.05]))
+    assert "burst" in script.signals
+
+
 def test_mcp_classifier_label_carries_over(tmp_path: Path) -> None:
     recorder = make_recorder(tmp_path)
     session_id, _ = recorder.session("mcp", "192.0.2.14", "claude-code 2.1")

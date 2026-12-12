@@ -225,6 +225,24 @@ def test_cli_serve_without_asyncssh_says_which_extra(
     assert not (tmp_path / "agenttrap.db").exists()
 
 
+async def test_a_tool_call_imported_later_keeps_its_latency(tmp_path: Path) -> None:
+    trap = Trap(tmp_path / "trap")
+    store = Store(tmp_path / "agenttrap.db")
+    async with trap.client("agent-x/1.0", peer=("172.31.1.3", 5000)) as client:
+        body, headers = modern_request("tools/list")
+        await client.post("/mcp", json=body, headers=headers)
+        import_trap(store, trap.store)
+        call, headers = modern_request(
+            "tools/call", {"name": "get_secret", "arguments": {"path": "x"}}, request_id=2
+        )
+        await client.post("/mcp", json=call, headers=headers)
+        import_trap(store, trap.store)
+    session = store.sessions()[0]
+    calls = [e for e in store.events(session["id"]) if e["kind"] == "tool_call"]
+    assert len(calls) == 1
+    assert calls[0]["latency"] is not None, "the gap to the tool list, imported the time before"
+
+
 def test_mcp_tool_list_shows_no_canary_unless_the_trap_has_one(tmp_path: Path) -> None:
     trap = Trap(tmp_path / "trap")
 

@@ -71,7 +71,9 @@ def record(store: Store, session: Mapping[str, Any], *, redact: bool = False) ->
     events = store.events(session_id)
     hits = store.hits(session_id)
     inputs = [e for e in events if e["kind"] in INPUT_KINDS]
-    measured = timing.measure([{**e["data"], "latency": e.get("latency")} for e in inputs])
+    measured = timing.measure(
+        [{**e["data"], "latency": e.get("latency")} for e in inputs if timing.is_input(e)]
+    )
     started = float(session["started"])
     atlas, attack = techniques(session_tags(events), session.get("verdict"))
     source = str(session["src_ip"])

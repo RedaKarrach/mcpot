@@ -23,6 +23,21 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any, Final
 
+INPUT_KINDS: Final = ("command", "request", "tool_call")
+# What an MCP client library sends by itself when it connects (the handshake
+# and the lists of tools, resources and prompts), within milliseconds whoever
+# drives the client. Only calls, reads and gets are the visitor's own steps.
+MCP_HOUSEKEEPING: Final = frozenset(
+    {
+        "initialize",
+        "ping",
+        "tools/list",
+        "resources/list",
+        "resources/templates/list",
+        "prompts/list",
+    }
+)
+
 SCRIPT_GAP: Final = 0.5
 """Median gap (s) under which inputs come too fast to have been read and thought about."""
 LLM_GAP: Final = (0.8, 25.0)
@@ -76,6 +91,16 @@ def _spearman(xs: Sequence[float], ys: Sequence[float]) -> float | None:
         return statistics.correlation(_ranks(xs), _ranks(ys))
     except statistics.StatisticsError:
         return None
+
+
+def is_input(event: Mapping[str, Any]) -> bool:
+    """An event that is the visitor's own step: a command, a request or a tool call."""
+    if event["kind"] not in INPUT_KINDS:
+        return False
+    if event.get("decoy") != "mcp":
+        return True
+    method = str((event.get("data") or {}).get("method") or "")
+    return method not in MCP_HOUSEKEEPING and not method.startswith("notifications/")
 
 
 def measure(inputs: Sequence[Mapping[str, Any]]) -> Timing:

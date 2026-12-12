@@ -115,11 +115,7 @@ def signals_for(
     hits: Sequence[Mapping[str, Any]],
 ) -> tuple[list[str], timing.Timing]:
     found: list[str] = []
-    inputs = [
-        {**e["data"], "latency": e.get("latency")}
-        for e in events
-        if e["kind"] in ("command", "request", "tool_call")
-    ]
+    inputs = [{**e["data"], "latency": e.get("latency")} for e in events if timing.is_input(e)]
     measured = timing.measure(inputs)
 
     obeyed = [h for h in hits if h["session_id"] == session["id"]]
