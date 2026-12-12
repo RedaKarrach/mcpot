@@ -50,10 +50,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# The SSH decoy of `mcpot agent-trap` (asyncssh: EPL-2.0 or GPL-2.0-or-later).
+agent-trap = ["asyncssh>=2.24,<3"]
 dev = [
+  "asyncssh>=2.24,<3",
   "build>=1.2",
   "jsonschema>=4.23",
   "mypy>=1.11",
+  # Validates the Sigma rules agent-trap generates (LGPL-2.1, tests only).
+  "pySigma>=2.4,<3",
   "pytest>=8.2",
   "pytest-asyncio>=0.23",
   "ruff>=0.6",
@@ -108,6 +113,11 @@ allowed-confusables = ["›"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+# The agent-trap tests log in to the decoys with their own test passwords.
+"tests/test_agenttrap_*.py" = ["S101", "S105", "S106", "S107"]
+# The lab scripts drive docker and the lab's own decoys, and simulate typing.
+"lab/**" = ["E501", "S101", "S311", "S603", "S607"]
+"deploy/**" = ["S101", "S603", "S607"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -126,3 +136,5 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra"
+# asyncssh still imports cryptography's DSA types; nothing here uses DSA.
+filterwarnings = ["ignore:DSA is deprecated:UserWarning"]

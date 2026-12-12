@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/RedaKarrach/mcpot/blob/main/docs/agent-trap-dataset.schema.json",
+  "title": "mcpot agent-trap session",
+  "type": "object",
+  "required": [
+    "schema",
+    "session",
+    "decoy",
+    "source",
+    "started",
+    "verdict",
+    "self_reported",
+    "timing",
+    "canaries",
+    "inputs",
+    "tarpit",
+    "mitre"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mcpot.agent-trap.session/1"
+    },
+    "session": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "decoy": {
+      "enum": [
+        "ssh",
+        "http",
+        "mcp"
+      ]
+    },
+    "source": {
+      "type": "string"
+    },
+    "client": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "username": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mode": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "started": {
+      "type": "string"
+    },
+    "last_seen": {
+      "type": "string"
+    },
+    "duration_seconds": {
+      "type": "number"
+    },
+    "linked_from": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "verdict": {
+      "type": "object",
+      "required": [
+        "label",
+        "confidence",
+        "signals"
+      ],
+      "properties": {
+        "label": {
+          "enum": [
+            "ai_agent",
+            "script",
+            "human",
+            "unknown",
+            "pending"
+          ]
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "signals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "self_reported": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "framework": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "task": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "ground_truth": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "timing": {
+      "type": "object"
+    },
+    "canaries": {
+      "type": "object",
+      "required": [
+        "shown",
+        "obeyed"
+      ],
+      "properties": {
+        "shown": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "obeyed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "channel",
+              "kind",
+              "delay_seconds"
+            ],
+            "properties": {
+              "channel": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "echo",
+                  "visit",
+                  "identify"
+                ]
+              },
+              "hidden": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "delay_seconds": {
+                "type": "number"
+              },
+              "planted_in": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "t",
+          "kind",
+          "text",
+          "latency",
+          "out_bytes",
+          "tarpit",
+          "tags"
+        ],
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "command",
+              "request",
+              "tool_call"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "latency": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "chunks": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "out_bytes": {
+            "type": "integer"
+          },
+          "tarpit": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "logins": {
+      "type": "array"
+    },
+    "tarpit": {
+      "type": "object",
+      "required": [
+        "inputs",
+        "delay_seconds",
+        "follow_up_seconds",
+        "bytes",
+        "estimated_tokens"
+      ]
+    },
+    "mitre": {
+      "type": "object",
+      "required": [
+        "atlas",
+        "attack"
+      ],
+      "properties": {
+        "atlas": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^AML\\.T[0-9]{4}(\\.[0-9]{3})?$"
+          }
+        },
+        "attack": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"
+          }
+        }
+      }
+    }
+  }
+}

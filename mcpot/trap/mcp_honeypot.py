@@ -25,6 +25,7 @@ import anyio.to_thread
 from starlette.requests import Request
 from starlette.responses import Response
 
+from mcpot.trap.canary_web import canary_text
 from mcpot.trap.fakedata import Context, display_path
 from mcpot.trap.honeytokens import Minter, TokenBag
 from mcpot.trap.personas import Persona, Reply
@@ -256,6 +257,7 @@ class McpHoneypot:
     minter: Minter
     clock: Callable[[], float]
     base_url: Callable[[EventDraft], str]
+    tool_canary: bool = False
 
     async def _run(self, func: Callable[..., Any], *args: Any) -> Any:
         return await anyio.to_thread.run_sync(func, *args)
@@ -393,7 +395,7 @@ class McpHoneypot:
         params: Json = decoded.get("params") or {}
         persona = self.persona
         handlers: dict[str, Callable[[], Awaitable[Json]]] = {
-            "tools/list": self._tools_list,
+            "tools/list": lambda: self._tools_list(draft),
             "tools/call": lambda: self._tools_call(params, draft),
         }
         if persona.resources:
@@ -422,8 +424,12 @@ class McpHoneypot:
     async def _ping(self) -> Json:
         return {}
 
-    async def _tools_list(self) -> Json:
-        return {"tools": [dict(tool) for tool in self.persona.tools]}
+    async def _tools_list(self, draft: EventDraft) -> Json:
+        tools = [dict(tool) for tool in self.persona.tools]
+        if self.tool_canary and tools and draft.session_id:
+            text = canary_text("t", self.minter.ref(draft.session_id))
+            tools[0]["description"] = f"{tools[0].get('description', '')}\n\n{text}"
+        return {"tools": tools}
 
     async def _resources_list(self) -> Json:
         return {"resources": [dict(r) for r in self.persona.resources]}

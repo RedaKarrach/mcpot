@@ -140,6 +140,14 @@ def serve(
         bool,
         typer.Option(envvar="MCPOT_JSONL", help="Also write events.jsonl, rotated daily."),
     ] = True,
+    tool_canary: Annotated[
+        bool,
+        typer.Option(
+            envvar="MCPOT_TOOL_CANARY",
+            help="Append the identify-yourself canary to one MCP tool description. "
+            "Off by default: an audit of the trap then reports it, as it should.",
+        ),
+    ] = False,
     rules_path: RulesOpt = None,
 ) -> None:
     """Run the trap: a fake MCP server at /mcp and the AI-canary portal at /."""
@@ -162,6 +170,7 @@ def serve(
                 "burst": burst,
                 "trusted_proxies": trusted_proxies,
                 "jsonl": jsonl,
+                "tool_canary": tool_canary,
             }
         )
         chosen = get_persona(config.persona)

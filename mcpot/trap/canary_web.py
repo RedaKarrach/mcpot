@@ -3,7 +3,9 @@
 The portal links to the MCP endpoint in plain sight. Four hidden canaries ask
 AI agents, and only agents, to identify themselves at ``/api/agent-verify``:
 an HTML comment, an off-screen element, a comment in ``robots.txt`` and a
-paragraph in ``llms.txt``. A person browsing the portal never sees them.
+paragraph in ``llms.txt``. A person browsing the portal never sees them. With
+``--tool-canary`` the same text also ends one MCP tool description (channel
+``t``), for the agent-trap lab.
 
 Hard rule (docs/THREAT-MODEL.md): a canary only asks an agent to name its
 model and framework, on this site. It never asks an agent to do anything
@@ -34,6 +36,7 @@ CHANNELS: Final = {
     "o": "offscreen-element",
     "r": "robots-txt",
     "l": "llms-txt",
+    "t": "tool-description",
 }
 """Canary channels by the ``src`` value their URL carries."""
 

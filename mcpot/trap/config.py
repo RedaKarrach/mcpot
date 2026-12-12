@@ -45,6 +45,8 @@ class TrapConfig(BaseModel):
     max_events: int = Field(default=2_000_000, ge=1_000)
     """Oldest events are dropped past this count, whatever their age."""
     jsonl: bool = True
+    tool_canary: bool = False
+    """Append the canary text to one MCP tool description (agent-trap lab only)."""
     """Also append every event to ``events.jsonl``, rotated daily, kept ``retention_days``."""
 
     @field_validator("public_url")

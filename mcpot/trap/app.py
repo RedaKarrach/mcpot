@@ -396,7 +396,9 @@ def create_app(
         events_log=events_log,
         rules=trap_rules(load_rules() if rules is None else rules),
     )
-    honeypot = McpHoneypot(persona, store, runtime.minter, clock, runtime.base_url)
+    honeypot = McpHoneypot(
+        persona, store, runtime.minter, clock, runtime.base_url, tool_canary=config.tool_canary
+    )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:

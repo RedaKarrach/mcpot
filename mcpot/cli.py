@@ -16,6 +16,7 @@ from rich.table import Table
 from rich.text import Text
 
 from mcpot import __version__
+from mcpot.agenttrap.commands import agent_trap_app
 from mcpot.audit.commands import audit_app, lock
 from mcpot.audit.report import SEVERITY_STYLE, location_text, visible
 from mcpot.clikit import console, error, load_rules_or_exit, print_wide
@@ -35,6 +36,7 @@ app = typer.Typer(
 rules_app = typer.Typer(help="List, validate and manage detection rules.", no_args_is_help=True)
 app.add_typer(audit_app, name="audit")
 app.add_typer(trap_app, name="trap")
+app.add_typer(agent_trap_app, name="agent-trap")
 app.add_typer(rules_app, name="rules")
 app.command("lock")(lock)
 app.command("dashboard")(dashboard)
