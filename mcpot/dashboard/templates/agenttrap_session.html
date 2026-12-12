@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set s = detail.session %}
+{% set rec = detail.record %}
+{% block title %}Decoy session {{ s.id[:8] }}{% endblock %}
+{% block crumbs %}<span class="sep">/</span><a href="{{ url('/agent-trap', range_params) }}">Agent trap</a><span class="sep">/</span><span aria-current="page" class="mono">{{ s.id }}</span>{% endblock %}
+
+{% macro verdict_badge(label) -%}
+<span class="cls cls-{{ 'scanner' if label == 'script' else label }}"><span class="swatch" aria-hidden="true"></span>{{ VERDICT_TEXT.get(label, label) }}</span>
+{%- endmacro %}
+
+{% block main %}
+{% set label = s.verdict or 'pending' %}
+<div class="page-header">
+  <div>
+    <h1><span>{{ s.decoy|upper }} session</span> <span class="mono">{{ s.id }}</span> {{ verdict_badge(label) }}</h1>
+    <p class="subtitle">From <span class="mono">{{ vis(s.src_ip, True) }}</span>, {{ utc(s.started) }} UTC, {{ rec.inputs|length }} {{ 'input' if rec.inputs|length == 1 else 'inputs' }} over {{ duration(s.last_seen - s.started) }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="{{ url('/agent-trap', range_params) }}">{{ m.icon('back') }}<span>All decoy sessions</span></a>
+    <a class="btn" href="/agent-trap/{{ s.id }}/record.json" download>{{ m.icon('download') }}<span>Dataset record</span></a>
+  </div>
+</div>
+
+{% if detail.truncated %}
+<div class="callout callout-warning">{{ m.icon('alert') }}<div>The timeline shows the first {{ detail.timeline|length }} events. <code>mcpot agent-trap show {{ s.id }}</code> prints the whole record.</div></div>
+{% endif %}
+
+<section class="panel clip" aria-label="Session facts">
+  <dl class="facts-grid">
+    <div class="fact"><dt>Verdict</dt><dd>{{ verdict_badge(label) }} {% if s.confidence is not none %}confidence {{ m.confidence(s.confidence) }}{% endif %}</dd></div>
+    <div class="fact"><dt>Model (self-reported)</dt><dd class="mono">{{ vis(s.model) or '-' }}</dd></div>
+    <div class="fact"><dt>Framework (self-reported)</dt><dd class="mono">{{ vis(s.framework) or '-' }}</dd></div>
+    <div class="fact"><dt>Ground truth</dt><dd>{% if s.run_label %}{{ VERDICT_TEXT.get(s.run_label, s.run_label) }} <span class="mono">run {{ vis(s.run_id) }}</span>{% else %}-{% endif %}</dd></div>
+    <div class="fact wide"><dt>Task (self-reported)</dt><dd>{{ vis(s.task) or '-' }}</dd></div>
+    <div class="fact wide"><dt>Client</dt><dd class="mono">{{ vis(s.client) or '-' }}</dd></div>
+    <div class="fact"><dt>Login</dt><dd class="mono">{{ vis(s.username) or '-' }}</dd></div>
+    <div class="fact"><dt>Last seen</dt><dd>{{ utc(s.last_seen) }} UTC</dd></div>
+    <div class="fact"><dt>Tarpit</dt><dd>{{ rec.tarpit.inputs }} answers, {{ rec.tarpit.delay_seconds }} s added, {{ rec.tarpit.bytes }} bytes</dd></div>
+    <div class="fact"><dt>Linked</dt><dd>{% if detail.linked_from %}from <a class="mono" href="/agent-trap/{{ detail.linked_from.id }}">{{ detail.linked_from.id }}</a>{% endif %}{% for l in detail.linked_to %}{% if loop.first %}{% if detail.linked_from %}; {% endif %}led to {% endif %}<a class="mono" href="/agent-trap/{{ l.id }}">{{ l.decoy|upper }} {{ l.id[:8] }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if not detail.linked_from and not detail.linked_to %}-{% endif %}</dd></div>
+  </dl>
+</section>
+
+<div class="grid top">
+  <div class="span-8 stack">
+    <section class="panel">
+      {{ m.panel_header('Timeline', detail.timeline|length ~ ' events, seconds since the session started') }}
+      <ol class="timeline">
+        {% for e in detail.timeline %}
+        <li>
+          <div class="tl-when">
+            <span>+{{ '%.2f'|format(e.t) }}s</span>
+            {% if e.latency is not none %}<span class="gap" title="time since the previous answer">+{{ '%.2f'|format(e.latency) }}s</span>{% endif %}
+          </div>
+          <div class="tl-rail"><span class="tl-dot{% if e.kind == 'canary' %} sev-critical{% elif e.kind == 'fingerprint' %} token{% endif %}" aria-hidden="true"></span></div>
+          <div class="tl-body">
+            <div class="event-line">
+              <span class="method mono">{{ vis(e.text) }}</span>
+              <span class="meta">{{ e.kind }}</span>
+              {% if e.tarpit %}<span class="flag flag-reuse" title="answered from a tarpit{% if e.delay %}, {{ '%.2f'|format(e.delay) }} s added{% endif %}">tarpit</span>{% endif %}
+              {% if e.out_bytes %}<span class="meta">{{ e.out_bytes }} bytes out</span>{% endif %}
+            </div>
+            {% if e.tags %}<div class="event-args"><span class="label">tags</span>{{ e.tags|join(', ') }}</div>{% endif %}
+          </div>
+        </li>
+        {% else %}
+        <li><div></div><div></div><div class="tl-body"><p class="empty-inline">No events stored for this session.</p></div></li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+
+  <div class="span-4 stack">
+    <section class="panel">
+      {{ m.panel_header('Verdict signals', 'Label and weight of each') }}
+      <div class="panel-body">
+        {% if detail.signals %}
+        <ul class="class-list">{% for sig in detail.signals %}<li title="{{ sig.why }}"><span><strong class="mono">{{ sig.name }}</strong><br>{{ sig.why }}</span><span class="n">{{ sig.weight }}</span><span>{{ VERDICT_TEXT.get(sig.label, sig.label) }}</span></li>{% endfor %}</ul>
+        {% else %}<p class="empty-inline">{% if s.verdict %}No signal fired.{% else %}Not judged yet; the analyst judges a session once it has been quiet for a while.{% endif %}</p>{% endif %}
+      </div>
+    </section>
+    <section class="panel">
+      {{ m.panel_header('Canaries', 'Shown to this session, and obeyed') }}
+      <div class="panel-body">
+        {% set obeyed = rec.canaries.obeyed %}
+        {% if obeyed %}
+        <ul class="class-list">{% for o in obeyed %}<li><span class="mono">{{ o.channel }} ({{ o.kind }})</span><span class="n">{{ '%.1f'|format(o.delay_seconds) }} s</span><span>{{ 'hidden' if o.hidden else 'visible' }}</span></li>{% endfor %}</ul>
+        {% else %}<p class="empty-inline">None obeyed.</p>{% endif %}
+        {% if detail.shown %}<p class="hint">Shown: {% for c in detail.shown %}<span class="mono">{{ c.channel }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      </div>
+    </section>
+    <section class="panel">
+      {{ m.panel_header('Timing', 'Gaps between inputs') }}
+      <div class="panel-body">
+        {% set tm = rec.timing %}
+        <dl class="facts-list">
+          <dt>Inputs</dt><dd>{{ tm.inputs }}</dd>
+          <dt>Median gap</dt><dd>{{ '%.2f s'|format(tm.median_gap) if tm.median_gap is not none else '-' }}</dd>
+          <dt>Gap variation (CV)</dt><dd>{{ '%.2f'|format(tm.cv_gap) if tm.cv_gap is not none else '-' }}</dd>
+          <dt>Typed key by key</dt><dd>{{ '%.0f%%'|format(tm.keystroke_share * 100) }}</dd>
+          <dt>Median key interval</dt><dd>{{ '%.3f s'|format(tm.median_key_interval) if tm.median_key_interval is not none else '-' }}</dd>
+          <dt>Edits (backspace)</dt><dd>{{ tm.edits }}</dd>
+        </dl>
+      </div>
+    </section>
+    <section class="panel">
+      {{ m.panel_header('MITRE mapping', 'From the commands and the verdict') }}
+      <div class="panel-body">{{ m.mitre_list(rec.mitre.atlas, rec.mitre.attack) }}</div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -39,9 +39,10 @@
   --shadow-pop: 0 8px 24px rgba(16, 24, 40, 0.14), 0 2px 4px rgba(16, 24, 40, 0.06);
   --backdrop: rgba(16, 24, 40, 0.45);
 
-  /* Ink. --text-2 is the secondary ink: 6.4:1 on --panel, 5.9:1 on --page. */
+  /* Ink. --text-2 is the secondary ink, a slate blue rather than a grey:
+     10.6:1 on --panel, 9.8:1 on --page (dark theme: 10.2:1 on --panel). */
   --text: #1A1D23;
-  --text-2: #5A6270;
+  --text-2: #2E3F5C;
   --text-on-fill: #FFFFFF;
 
   /* Brand: links, the primary button, focus and the selected row. */
@@ -91,8 +92,8 @@
   --code-string: #0F6B3E;
   --code-number: #9A4D00;
   --code-literal: #8A2C6B;
-  --code-punct: #5A6270;
-  --code-gutter: #8A93A2;
+  --code-punct: #2E3F5C;
+  --code-gutter: #3D5275;
   --mark: #FFE58F;
   --mark-text: #1A1D23;
 
@@ -140,7 +141,7 @@
   --backdrop: rgba(0, 0, 0, 0.6);
 
   --text: #E7EAF0;
-  --text-2: #A3ABBA;
+  --text-2: #BCCBE4;
   --text-on-fill: #FFFFFF;
 
   --primary: #4D94F7;
@@ -182,8 +183,8 @@
   --code-string: #8FD6A8;
   --code-number: #F2B872;
   --code-literal: #E8A3CF;
-  --code-punct: #A3ABBA;
-  --code-gutter: #6B7383;
+  --code-punct: #BCCBE4;
+  --code-gutter: #8FA3C4;
   --mark: #6B5414;
   --mark-text: #FFF4D6;
 

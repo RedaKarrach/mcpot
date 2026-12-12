@@ -28,9 +28,12 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from mcpot import __version__
+from mcpot.agenttrap.canaries import CHANNELS as CANARY_CHANNELS
 from mcpot.audit.report import detail_of, location_text
+from mcpot.dashboard import agenttrap_view as av
 from mcpot.dashboard import data as d
 from mcpot.dashboard import render as r
+from mcpot.dashboard.agenttrap_view import AgentTrapReader
 from mcpot.dashboard.auth import COOKIE, Auth, LoginLimiter
 from mcpot.engine import RuleLoadError
 from mcpot.engine.mitre import ATLAS_TECHNIQUES, ATTACK_TECHNIQUES, atlas_url, attack_url
@@ -50,6 +53,7 @@ VIA: Final = "the mcpot dashboard"
 MAX_FORM_BYTES: Final = 16 * 1024
 THEME_COOKIE: Final = "mcpot_theme"
 _SESSION_ID = re.compile(r"[0-9a-f]{16}")
+_AGENT_SESSION_ID = re.compile(r"[0-9a-f]{16}")
 _CANDIDATE_ID = re.compile(r"MCPOT-C-[0-9a-f]{8}")
 _RULE_ID = re.compile(r"MCPOT-\d{3}")
 
@@ -137,6 +141,16 @@ def _templates() -> Environment:
         location_text=location_text,
         detail_of=detail_of,
         CLASSES=d.CLASSES,
+        VERDICTS=av.VERDICTS,
+        DECOYS=av.DECOYS,
+        VERDICT_TEXT={
+            "ai_agent": "Likely AI agent",
+            "script": "Script",
+            "human": "Human",
+            "unknown": "Unknown",
+            "pending": "Pending",
+        },
+        CHANNELS=CANARY_CHANNELS,
         RANGES=tuple(d.RANGES),
         SEVERITIES=tuple(s.value for s in reversed(Severity)),
         ATLAS=ATLAS_TECHNIQUES,
@@ -183,6 +197,7 @@ def create_dashboard(
     auth = Auth(settings.token)
     limiter = LoginLimiter()
     reader = Reader(settings.data_dir / "trap.db")
+    agent_reader = AgentTrapReader(settings.data_dir / "agenttrap.db")
     env = _templates()
 
     @asynccontextmanager
@@ -191,6 +206,7 @@ def create_dashboard(
             yield
         finally:
             reader.close()
+            agent_reader.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -374,6 +390,43 @@ def create_dashboard(
             body,
             media_type="application/json",
             headers={"content-disposition": f'attachment; filename="session-{session_id}.json"'},
+        )
+
+    # -- agent trap -----------------------------------------------------------
+
+    @app.get("/agent-trap")
+    def agent_trap_page(request: Request) -> Response:
+        params = dict(request.query_params)
+        window = d.parse_range(params, clock())
+        filters = av.Filters.parse(params)
+        result = av.listing(agent_reader.store(), window.start, window.end, filters)
+        return page(
+            request, "agenttrap.html", "agent-trap", window=window, af=filters, result=result,
+            db_present=agent_reader.store() is not None,
+        )  # fmt: skip
+
+    @app.get("/agent-trap/{session_id}")
+    def agent_trap_session(request: Request, session_id: str) -> Response:
+        if not _AGENT_SESSION_ID.fullmatch(session_id):
+            raise HTTPException(404, f"no agent-trap session {session_id[:40]}")
+        found = av.detail(agent_reader.store(), session_id)
+        if found is None:
+            raise HTTPException(404, f"no agent-trap session {session_id}")
+        return page(request, "agenttrap_session.html", "agent-trap", detail=found)
+
+    @app.get("/agent-trap/{session_id}/record.json")
+    def agent_trap_record(session_id: str) -> Response:
+        found = (
+            av.detail(agent_reader.store(), session_id)
+            if _AGENT_SESSION_ID.fullmatch(session_id)
+            else None
+        )
+        if found is None:
+            raise HTTPException(404, f"no agent-trap session {session_id[:40]}")
+        return Response(
+            json.dumps(found["record"], ensure_ascii=False, indent=2),
+            media_type="application/json",
+            headers={"content-disposition": f'attachment; filename="agent-trap-{session_id}.json"'},
         )
 
     @app.get("/search")

@@ -26,6 +26,8 @@
       <div class="nav-title">Trap</div>
       <a class="nav-item" href="{{ url('/', range_params) }}"{% if page == 'overview' %} aria-current="page"{% endif %}>{{ m.icon('overview') }}<span>Overview</span></a>
       <a class="nav-item" href="{{ url('/sessions', range_params) }}"{% if page == 'sessions' %} aria-current="page"{% endif %}>{{ m.icon('sessions') }}<span>Sessions</span></a>
+      <div class="nav-title">Agent trap</div>
+      <a class="nav-item" href="{{ url('/agent-trap', range_params) }}"{% if page == 'agent-trap' %} aria-current="page"{% endif %}>{{ m.icon('search') }}<span>Decoy sessions</span></a>
       <div class="nav-title">Detection</div>
       <a class="nav-item" href="{{ url('/rules', range_params) }}"{% if page == 'rules' %} aria-current="page"{% endif %}>{{ m.icon('rules') }}<span>Rule review</span>{% if candidate_count %}<span class="nav-count" title="{{ candidate_count }} {{ 'candidate' if candidate_count == 1 else 'candidates' }} waiting for review">{{ candidate_count }}</span>{% endif %}</a>
       <div class="nav-title">Assessment</div>

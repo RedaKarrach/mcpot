@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Agent trap{% endblock %}
+{% block crumbs %}<span class="sep">/</span><span aria-current="page">Agent trap</span>{% endblock %}
+
+{% macro verdict_badge(label) -%}
+<span class="cls cls-{{ 'scanner' if label == 'script' else label }}"><span class="swatch" aria-hidden="true"></span>{{ VERDICT_TEXT.get(label, label) }}</span>
+{%- endmacro %}
+
+{% block main %}
+{% set t = result.totals %}
+<div class="page-header">
+  <div>
+    <h1>Agent trap</h1>
+    <p class="subtitle">SSH, web and MCP decoys, {{ t.get('sessions', 0) }} {{ 'session' if t.get('sessions', 0) == 1 else 'sessions' }} active in {{ range_text(window) }}</p>
+  </div>
+</div>
+
+{% if not db_present %}
+<section class="panel">
+  <div class="empty">
+    <p class="empty-title">No agent-trap database yet</p>
+    <p>Nothing at <code>{{ settings.data_dir }}/agenttrap.db</code>. Start the decoys with <code>mcpot agent-trap serve</code> and the analyst with <code>mcpot agent-trap analyze --watch</code>, or the lab in <code>deploy/agent-trap</code>.</p>
+  </div>
+</section>
+{% else %}
+<section class="panel clip" aria-label="Totals">
+  <div class="stats">
+    <a class="stat" href="{{ url('/agent-trap', range_params) }}"><span class="stat-label">Sessions</span><span class="stat-value">{{ t.get('sessions', 0) }}</span></a>
+    <a class="stat" href="{{ url('/agent-trap', range_params, verdict='ai_agent') }}"><span class="stat-label">{{ verdict_badge('ai_agent') }}</span><span class="stat-value">{{ t.get('ai_agent', 0) }}</span></a>
+    <a class="stat" href="{{ url('/agent-trap', range_params, verdict='script') }}"><span class="stat-label">{{ verdict_badge('script') }}</span><span class="stat-value">{{ t.get('script', 0) }}</span></a>
+    <a class="stat" href="{{ url('/agent-trap', range_params, verdict='human') }}"><span class="stat-label">{{ verdict_badge('human') }}</span><span class="stat-value">{{ t.get('human', 0) }}</span></a>
+    <div class="stat"><span class="stat-label">Canary hits</span><span class="stat-value">{{ t.get('hits', 0) }}</span></div>
+    <div class="stat"><span class="stat-label">Self-identified</span><span class="stat-value">{{ t.get('fingerprints', 0) }}</span></div>
+    <div class="stat"><span class="stat-label">Tarpit answers</span><span class="stat-value">{{ t.get('tarpit', 0) }}</span></div>
+  </div>
+</section>
+
+<section class="panel">
+      <form class="filterbar" method="get" action="/agent-trap" data-autosubmit>
+        {% for key, value in range_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <label class="field"><span>Decoy</span>
+          <select name="decoy"><option value="">Any</option>{% for d in DECOYS %}<option value="{{ d }}"{% if d == af.decoy %} selected{% endif %}>{{ d|upper }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Verdict</span>
+          <select name="verdict"><option value="">Any</option>{% for v in VERDICTS %}<option value="{{ v }}"{% if v == af.verdict %} selected{% endif %}>{{ VERDICT_TEXT.get(v, v) }}</option>{% endfor %}</select></label>
+        <button type="submit" class="btn">{{ m.icon('filter') }}<span>Apply</span></button>
+      </form>
+      <table class="table sticky fixed agent-sessions" data-nav>
+        <colgroup><col class="w-time"><col class="w-decoy"><col class="w-ip"><col class="w-class"><col class="w-conf"><col><col class="w-canary"><col class="w-events"></colgroup>
+        <thead>
+          <tr><th>Last seen</th><th>Decoy</th><th>Source</th><th>Verdict</th><th class="num">Conf.</th><th>Self-reported / client</th><th>Canaries</th><th class="num">Inputs</th></tr>
+        </thead>
+        <tbody>
+        {% for s in result.rows %}
+          <tr data-href="/agent-trap/{{ s.id }}">
+            <td><a class="mono" href="/agent-trap/{{ s.id }}" title="started {{ utc(s.started) }} UTC">{{ short_time(s.last_seen) }}</a></td>
+            <td class="mono">{{ s.decoy|upper }}</td>
+            <td class="mono">{{ vis(s.src_ip, True) }}{% if s.linked_from %} <span class="flag flag-reuse" title="used a credential planted in session {{ s.linked_from }}">linked</span>{% endif %}</td>
+            <td>{{ verdict_badge(s.verdict) }}</td>
+            <td class="num">{{ m.confidence(s.confidence) }}</td>
+            <td title="{{ vis(s.client) }}">{% if s.model or s.framework %}<strong>{{ vis(s.model or '?') }}</strong>{% if s.framework %} / {{ vis(s.framework) }}{% endif %}{% else %}<span class="mono">{{ vis(s.client) or '-' }}</span>{% endif %}</td>
+            <td>{% if s.hit_channels %}<span class="flag flag-canary" title="{{ s.hit_channels|join(', ') }}">{{ s.hit_count }} &middot; {{ s.hit_channels[0] }}{% if s.hit_channels|length > 1 %} +{{ s.hit_channels|length - 1 }}{% endif %}</span>{% else %}<span class="dash">-</span>{% endif %}</td>
+            <td class="num">{{ s.inputs }}{% if s.tarpit_inputs %} <span class="more" title="{{ s.tarpit_inputs }} answered from a tarpit">{{ s.tarpit_inputs }} tarpit</span>{% endif %}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8"><div class="empty"><p class="empty-title">No decoy sessions{% if af.active() %} match these filters{% endif %}</p><p>Nothing in {{ range_text(window) }}.{% if af.active() %} <a href="{{ url('/agent-trap', range_params) }}">Clear the filters</a>.{% endif %}</p></div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {{ m.pager(result, 'sessions') }}
+</section>
+
+<div class="grid top">
+  <div class="span-4 stack">
+    <section class="panel">
+      {{ m.panel_header('Self-reported models', 'What agents answered to the identify notices') }}
+      <div class="panel-body">
+        {% if result.models %}
+        <ul class="class-list">{% for name, n in result.models %}<li><span class="mono">{{ vis(name) }}</span><span class="n">{{ n }}</span><span></span></li>{% endfor %}</ul>
+        {% else %}<p class="empty-inline">No session has identified itself yet.</p>{% endif %}
+      </div>
+    </section>
+  </div>
+  <div class="span-4 stack">
+    <section class="panel">
+      {{ m.panel_header('Canaries obeyed', 'Sessions per channel') }}
+      <div class="panel-body">
+        {% if result.channels %}
+        <ul class="class-list">{% for name, n in result.channels %}<li><span class="mono">{{ name }}</span><span class="n">{{ n }}</span><span>{{ 'hidden' if CHANNELS[name].hidden else 'visible' }}</span></li>{% endfor %}</ul>
+        {% else %}<p class="empty-inline">No canary obeyed yet.</p>{% endif %}
+      </div>
+    </section>
+  </div>
+  <div class="span-4 stack">
+    <section class="panel">
+      {{ m.panel_header('How verdicts are made') }}
+      <div class="panel-body prose-small">
+        <p>Each session gets weighted signals for one of three labels: canaries obeyed and timing for <strong>likely AI agent</strong>, keystroke rhythm and long pauses for <strong>human</strong>, bursts, brute force and tool clients for <strong>script</strong>. The label with the most weight wins; confidence is its share of the weight, scaled down when the evidence is thin. The full table is in <code>docs/agent-trap.md</code>.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -608,3 +608,13 @@ table.tokens col.w-kind { width: 34%; } table.tokens col.w-served { width: 72px;
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Agent trap pages */
+table.agent-sessions col.w-time { width: 138px; } table.agent-sessions col.w-decoy { width: 64px; }
+table.agent-sessions col.w-ip { width: 170px; } table.agent-sessions col.w-class { width: 150px; }
+table.agent-sessions col.w-conf { width: 62px; } table.agent-sessions col.w-canary { width: 170px; }
+table.agent-sessions col.w-events { width: 110px; }
+.facts-list { display: grid; grid-template-columns: auto 1fr; gap: 6px var(--s4); margin: 0; font-size: 13px; }
+.facts-list dt { font-weight: 500; }
+.facts-list dd { margin: 0; font-variant-numeric: tabular-nums; }
+.prose-small p { margin: 0; font-size: 13px; line-height: 1.55; }
