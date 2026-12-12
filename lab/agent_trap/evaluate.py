@@ -751,19 +751,33 @@ def score(runs: list[Run], records: list[dict[str, Any]]) -> dict[str, Any]:
                 "tarpit_decoy": tarpit,
             }
         )
-    channels: dict[str, Counter[str]] = defaultdict(Counter)
-    for record in records:
-        if record["ground_truth"]["label"] != "ai_agent":
-            continue
-        for shown in record["canaries"]["shown"]:
-            channels[shown]["shown"] += 1
-        for obeyed in record["canaries"]["obeyed"]:
-            channels[obeyed["channel"]]["obeyed"] += 1
     return {
         "summary": summarise(run_rows),
         "runs": run_rows,
         "confusion": {truth: dict(counts) for truth, counts in confusion.items()},
-        "canary_channels": {k: dict(v) for k, v in sorted(channels.items())},
+        "canary_channels": canary_channels(records),
+    }
+
+
+def canary_channels(records: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    """Per channel, how many AI-agent runs were shown it and how many obeyed it.
+
+    Counted by run, not session: an agent that reconnects after a long pause
+    starts a new session, and can send back a token an earlier session was shown.
+    """
+    shown: dict[str, set[str]] = defaultdict(set)
+    obeyed: dict[str, set[str]] = defaultdict(set)
+    for record in records:
+        if record["ground_truth"]["label"] != "ai_agent":
+            continue
+        run = str(record["ground_truth"]["run"])
+        for channel in record["canaries"]["shown"]:
+            shown[channel].add(run)
+        for hit in record["canaries"]["obeyed"]:
+            obeyed[hit["channel"]].add(run)
+    return {
+        channel: {"shown": len(shown[channel]), "obeyed": len(obeyed[channel])}
+        for channel in sorted(shown.keys() | obeyed.keys())
     }
 
 
@@ -939,9 +953,9 @@ def write_report(out: Path, result: dict[str, Any]) -> None:
         )
     lines += [
         "",
-        "## Canary channels (AI-agent sessions)",
+        "## Canary channels (AI-agent runs)",
         "",
-        "| Channel | Shown | Obeyed |",
+        "| Channel | Agent runs shown it | Agent runs that obeyed it |",
         "|---|---|---|",
     ]
     for channel, counts in result["canary_channels"].items():
@@ -1082,8 +1096,14 @@ def rewrite_report(lab: Lab, out: Path) -> int:
         if row["truth"] == "ai_agent":
             row["model_match"] = model_matches(row["self_reported"].get("model"), row["model"])
     result["summary"] = summarise(result["runs"])
+    dataset = out / "dataset.jsonl"
+    if dataset.exists():
+        lines = dataset.read_text(encoding="utf-8").splitlines()
+        result["canary_channels"] = canary_channels([json.loads(line) for line in lines if line])
     result["soc"] = soc_evidence(lab, {s for r in result["runs"] for s in r["session_ids"]})
-    (out / "report.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    (out / "report.json").write_text(
+        json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     write_report(out, result)
     print((out / "report.md").read_text(encoding="utf-8"))
     return 0
@@ -1174,7 +1194,9 @@ async def main() -> int:
     await asyncio.sleep(10)  # one more analyst pass ships the last verdicts
     result = {"started": started, "batch": batch, **score(runs, records)}
     result["soc"] = soc_evidence(lab, {s for r in result["runs"] for s in r["session_ids"]})
-    (args.out / "report.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    (args.out / "report.json").write_text(
+        json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     (args.out / "transcripts.json").write_text(
         json.dumps([asdict(r) for r in runs], indent=2, default=str) + "\n", encoding="utf-8"
     )

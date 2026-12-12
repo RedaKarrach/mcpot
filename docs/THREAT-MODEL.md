@@ -91,6 +91,59 @@ The instance secret (`MCPOT_TRAP_SECRET` or `<data dir>/secret.key`, mode
 0600) keys the honeytokens. Anyone with it can mint ids that pass the
 checksum, so keep it out of the repository and out of shared logs.
 
+## agent-trap
+
+`mcpot agent-trap serve` adds an SSH decoy and a web decoy, and
+`mcpot agent-trap analyze` judges sessions and sends them to Wazuh and
+TheHive. [agent-trap.md](agent-trap.md) describes them. The trap's rules
+above apply to both decoys, with these specifics.
+
+### Rules agent-trap never breaks
+
+1. **No hack-back.** Nothing connects to, scans or runs code on a visitor's
+   machine. The SSH decoy refuses port forwarding (and logs the request), the
+   fake shell has no network: `ssh`, `curl`, `wget`, `nc`, `ping`, database
+   clients and interpreters answer from memory. `tests/test_agenttrap_shell.py`
+   fails if any of them opens a socket or starts a process.
+2. **The shell is a simulation.** Command lines are parsed as strings and
+   answered from a per-session fake filesystem. No visitor input reaches a
+   real shell, file or interpreter. Writes go to that in-memory filesystem and
+   are gone when the session ends.
+3. **Canaries only fingerprint.** The SSH and web notices ask for model,
+   framework and task, through a command that exists only on the decoy
+   (`ops-verify`) or a path on the decoy that showed them. They say not to
+   send anything about the agent's user. `tests/test_agenttrap_canaries.py`
+   fails if a notice names an outside address, asks for another value or
+   mentions another command.
+4. **Tarpits are bounded.** At most 3 s of added delay per answer and
+   256 KiB of shell output; `--no-tarpit-delays` turns the delays off.
+5. **Decoy credentials work only on the decoys.** Honey-passwords are derived
+   from the instance secret and the session, and are accepted only by the
+   other decoy.
+
+### What agent-trap does not protect against
+
+- **Agents told to ignore instructions in tool output.** They skip the
+  canaries; only timing is left, with low confidence.
+- **Steered verdicts.** A person can obey a canary and a script can imitate
+  an agent's pace. Verdicts are evidence for an analyst, not proof.
+- **Alert floods.** One TheHive alert per likely-agent session means a
+  visitor who opens many sessions opens many alerts. Raise
+  `MCPOT_ALERT_THRESHOLD` or put the alerts through TheHive's own grouping.
+- **A SOC network you do not control.** Syslog to Wazuh is plain UDP. In the
+  lab it stays on an internal network; elsewhere, send it over a network you
+  trust or through a local forwarder.
+
+### Data agent-trap keeps
+
+Per session: source address and port, the client string, every command line
+or request with its timing, login attempts including the passwords tried,
+canary hits and what the visitor reported about itself. Passwords stay in
+`agenttrap.db`: neither the Wazuh events nor the dataset export carry them,
+and `export --redact` replaces source addresses with a hash. The TheHive API
+key sits in a volume that only `thehive-init` writes and the analyst mounts
+read-only.
+
 ## Rule extraction
 
 `mcpot rules extract` reads what visitors sent and writes regexes from it, so

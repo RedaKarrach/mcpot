@@ -7,6 +7,38 @@ change the rule format or the command line.
 
 ## [Unreleased]
 
+### Added
+
+- **agent-trap**, decoys for autonomous AI hacking agents
+  ([docs/agent-trap.md](docs/agent-trap.md)), with the `agent-trap` extra
+  for the SSH decoy:
+  - an SSH decoy with a simulated host and a web admin-panel decoy
+    (`mcpot agent-trap serve`), with the MCP trap as the third decoy;
+  - canaries in SSH banners, ANSI-concealed output, fake files, HTML
+    comments, `robots.txt`, API docs and MCP tool descriptions, which ask an
+    agent only to identify itself;
+  - per-session verdicts (likely AI agent, script, human) with a confidence,
+    from canary hits and timing (`mcpot agent-trap analyze`);
+  - tarpits: an endless backup tree, paged logs and exports, and
+    honey-credentials that link sessions across decoys;
+  - Wazuh syslog events with a decoder and rules, TheHive alerts for
+    likely-agent verdicts, generated Sigma rules (`mcpot agent-trap sigma`),
+    and ATT&CK and ATLAS mapping;
+  - a JSON fingerprint dataset with a published schema
+    (`mcpot agent-trap export`);
+  - a Docker Compose lab in `deploy/agent-trap/` and an evaluation script in
+    `lab/agent_trap/`;
+  - Agent trap pages in the dashboard.
+- `mcpot trap serve --tool-canary` adds the identify notice to the first
+  tool's description.
+- ATLAS AML.T0102, AML.T0116 and AML.T0117 (release 2026.11) and sixteen
+  ATT&CK techniques in the registry of verified IDs.
+
+### Changed
+
+- The dashboard's secondary text is a slate-blue ink instead of grey, with
+  higher contrast in both themes.
+
 ## [0.1.3] - 2026-12-07
 
 ### Changed

@@ -35,11 +35,13 @@ pattern caught by the trap become a check the audit runs.
 | `mcpot/engine/` | The shared rule engine. `loader.py` reads and validates rule files, `models.py` defines rules and findings, `items.py` flattens what is checked into `(target, field, text)` triples, `matcher.py` evaluates `regex`, `keyword`, `unicode` and `structural` conditions, `checks.py` holds the structural checks, `mitre.py` is the registry of verified ATLAS and ATT&CK IDs, `rulefiles.py` writes rule files for promote and reject. |
 | `mcpot/audit/` | `targets.py` launches a stdio server or opens a Streamable HTTP URL, `server_scan.py` collects what a server advertises (initialize, tools, resources, prompts; never a tool call), `config_scan.py` finds and reads MCP client configs, `exposure.py` sends read-only probes to an endpoint, `lockfile.py` pins tool hashes and reports drift, `report.py` writes terminal, JSON and SARIF output. |
 | `mcpot/trap/` | `app.py` is the ASGI app and its capture middleware, `mcp_honeypot.py` the fake MCP server at `/mcp`, `canary_web.py` the fake developer portal with the AI canaries, `personas.py` and `fakedata.py` the server identities and their static data, `honeytokens.py` mints and recognises per-session tokens, `store.py` is the SQLite store, `detect.py` runs `trap.*` rules on each event, `classifier.py` labels sessions, `extractor.py` turns captured payloads into candidate rules. |
+| `mcpot/agenttrap/` | Decoys for autonomous AI hacking agents: `ssh_decoy.py` (asyncssh) with the fake host in `shell.py` and `tarpit.py`, `http_decoy.py` (a fake admin panel), `canaries.py` and `recorder.py` for canaries, sessions and fingerprints, `timing.py` and `verdict.py` for verdicts, `mcp_import.py` to pull in the MCP trap's sessions, `analyst.py` for the judging and shipping loop, `dataset.py` for the fingerprint dataset, and `soc/` for Wazuh, TheHive and Sigma output. It keeps its own `agenttrap.db`. [agent-trap.md](agent-trap.md) covers it. |
 | `mcpot/dashboard/` | A FastAPI app with server-rendered Jinja2 pages: `data.py` reads the trap database read-only, rule files and reports; `render.py` builds the SVG charts and highlighted JSON and YAML; `auth.py` is the token sign-in. No JavaScript framework; `static/app.js` adds keyboard navigation, tooltips and the session list refresh. |
-| `mcpot/cli.py`, `rulecommands.py`, `ruletest.py` | The Typer command line: `audit`, `lock`, `trap`, `rules`, `dashboard`. |
+| `mcpot/cli.py`, `rulecommands.py`, `ruletest.py` | The Typer command line: `audit`, `lock`, `trap`, `agent-trap`, `rules`, `dashboard`. |
 | `rules/` | The bundled rules, shipped in the wheel. `rules/candidates/` is excluded from the wheel and git-ignored. |
 | `action.yml` | A composite GitHub Action that runs `mcpot audit config` and uploads SARIF. |
-| `deploy/` | Dockerfile, compose file, Caddyfile and [DEPLOY.md](../deploy/DEPLOY.md). |
+| `deploy/` | Dockerfile, compose file, Caddyfile and [DEPLOY.md](../deploy/DEPLOY.md). `deploy/agent-trap/` is the agent-trap lab: decoys, analyst, Wazuh and TheHive. |
+| `lab/agent_trap/` | The agent-trap evaluation script and its agent templates; not part of the wheel. |
 
 ## The rule engine
 
@@ -126,8 +128,10 @@ load the promoted rule like any other. The README walks through one round.
 ## The dashboard
 
 `mcpot dashboard` is a separate process. It opens `trap.db` with SQLite
-`mode=ro`, reads the rule folder and a folder of JSON audit reports, and
-serves server-rendered pages behind one token. Its only writes are Promote
+`mode=ro`, and `agenttrap.db` the same way when it exists, reads the rule
+folder and a folder of JSON audit reports, and serves server-rendered pages
+behind one token. The Agent trap pages (`/agent-trap`) list decoy sessions
+with their verdicts, fingerprints and canary hits. Its only writes are Promote
 and Reject, through the same functions as the CLI. Pages carry a strict
 Content Security Policy with no inline script or style. It binds to loopback
 by default and, in the compose file, sits on a network the trap cannot
@@ -141,6 +145,11 @@ certificates). The trap and the dashboard run as an unprivileged user with a
 read-only root filesystem, no capabilities and resource limits, each on an
 internal network. [DEPLOY.md](../deploy/DEPLOY.md) has the details and a
 step-by-step guide for an Oracle Cloud Always Free VM.
+
+`deploy/agent-trap/docker-compose.yml` is a separate lab: the SSH, web and
+MCP decoys, the analyst, the dashboard, and with the `soc` profile Wazuh and
+TheHive. Every service sits on an internal network; one forwarder publishes
+the ports on 127.0.0.1. [agent-trap.md](agent-trap.md#setup) has the steps.
 
 ## Tests
 

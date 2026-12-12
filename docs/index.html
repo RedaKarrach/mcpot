@@ -99,6 +99,7 @@
   .fin h3 { color: var(--honey); font-size: 14px; margin: 22px 0 6px; }
   .fin ul { margin: 0; padding-left: 18px; }
   .fin li { margin: 3px 0; max-width: 82ch; }
+  .fin .about { max-width: 82ch; }
   .fin .out { white-space: pre-wrap; word-break: break-word; }
   .fin .note { color: var(--acc); }
   .fin code { color: var(--honey); font-family: inherit; }
@@ -135,6 +136,8 @@
 <span class="note">  deploy/ runs it hardened, behind Caddy</span></pre>
       <h3>Try the audit on a description of your own</h3>
       <div id="fin-lab"><a href="#" id="open-lab">open the lab here</a></div>
+      <h3>Catching AI hacking agents</h3>
+      <p class="about">The agent-trap module sets out fake servers (an SSH host, a web admin panel and the MCP trap) that no real user has a reason to visit. They carry hidden notes a person never sees but an AI agent reads and often obeys, asking it to register with its model name. Every visitor gets a verdict, AI agent, script or human, and likely agents raise alerts in Wazuh and TheHive. It is an early warning, not a firewall: it blocks nothing and never connects back to anyone. <a href="https://github.com/RedaKarrach/mcpot#catching-ai-hacking-agents">How it works and how to try it</a>.</p>
       <h3>What it cannot do</h3>
       <ul>
         <li>The audit reads what a server says, not what its code does. A tool can do something other than what it describes, and its output is never seen, because no tool is called.</li>
@@ -149,7 +152,7 @@
       </ul>
       <h3>Stack</h3>
       <p>Python 3.11+ &middot; the MCP Python SDK &middot; FastAPI &middot; Typer &middot; Rich &middot; SQLite &middot; one rule engine for the trap and the audit</p>
-      <p class="links"><a href="https://github.com/RedaKarrach/mcpot">source</a> &middot; <a href="https://github.com/RedaKarrach/mcpot#readme">README</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/RULES.md">rules</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/CLASSIFIER.md">classifier</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/THREAT-MODEL.md">threat model</a> &middot; <a href="#top" id="restart">[r] restart</a> &middot; built by <a href="https://github.com/RedaKarrach">Mohamed Reda Karrach</a>. every key, address, file and name here is made up.</p>
+      <p class="links"><a href="https://github.com/RedaKarrach/mcpot">source</a> &middot; <a href="https://github.com/RedaKarrach/mcpot#readme">README</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/RULES.md">rules</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/CLASSIFIER.md">classifier</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/THREAT-MODEL.md">threat model</a> &middot; <a href="https://github.com/RedaKarrach/mcpot/blob/main/docs/agent-trap.md">agent-trap</a> &middot; <a href="#top" id="restart">[r] restart</a> &middot; built by <a href="https://github.com/RedaKarrach">Mohamed Reda Karrach</a>. every key, address, file and name here is made up.</p>
     </div>
   </div>
 </div>
