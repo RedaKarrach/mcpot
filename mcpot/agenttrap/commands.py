@@ -97,7 +97,7 @@ def serve(
         error("--only takes ssh or http")
         raise typer.Exit(code=2)
     if only != "http" and importlib.util.find_spec("asyncssh") is None:
-        error('the SSH decoy needs asyncssh: pip install "mcpot[agent-trap]" (or use --only http)')
+        error("the SSH decoy needs asyncssh: install mcpot's agent-trap extra, or use --only http")
         raise typer.Exit(code=2)
     try:
         config = AgentTrapConfig(

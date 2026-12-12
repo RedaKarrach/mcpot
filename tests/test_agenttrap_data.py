@@ -206,8 +206,10 @@ def test_cli_sessions_show_export_sigma_label(lab: tuple[Path, str], tmp_path: P
 def test_cli_serve_help_lists_the_decoys() -> None:
     result = runner.invoke(cli, ["agent-trap", "serve", "--help"])
     assert result.exit_code == 0
-    assert "--only" in result.output
-    assert "--tarpit-delays" in result.output
+    # Typer colours help whenever GITHUB_ACTIONS is set, whatever the conftest clears.
+    text = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "--only" in text
+    assert "--tarpit-delays" in text
 
 
 def test_cli_serve_without_asyncssh_says_which_extra(
@@ -221,7 +223,7 @@ def test_cli_serve_without_asyncssh_says_which_extra(
     )
     result = runner.invoke(cli, ["agent-trap", "serve", "--data-dir", str(tmp_path)])
     assert result.exit_code == 2
-    assert 'pip install "mcpot[agent-trap]"' in result.output
+    assert "agent-trap extra" in result.output
     assert not (tmp_path / "agenttrap.db").exists()
 
 
