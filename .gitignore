@@ -28,3 +28,7 @@ rules/candidates/rejected/
 
 # Audit reports dropped in for the Docker dashboard.
 deploy/reports/*.json
+
+# agent-trap evaluation: your own agent commands, and raw transcripts of runs.
+lab/agent_trap/agents.json
+lab/agent_trap/results/*/transcripts.json

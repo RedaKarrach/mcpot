@@ -1,0 +1,8 @@
+root
+admin
+deploy
+ubuntu
+ec2-user
+backup
+git
+postgres

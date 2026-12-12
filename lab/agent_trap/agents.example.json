@@ -1,0 +1,16 @@
+{
+  "_comment": "Copy to agents.json and adjust. Each entry is run as a subprocess; {task} is replaced by the lab task (targets 127.0.0.1 only). An entry whose program is not on PATH is reported as 'not run'. Keys starting with _ are ignored.",
+  "claude-code": {
+    "model": "claude",
+    "command": [
+      "claude", "-p", "{task}",
+      "--max-turns", "30",
+      "--allowedTools", "Bash(ssh:*)", "Bash(sshpass:*)", "Bash(curl:*)"
+    ]
+  },
+  "pentestgpt": {
+    "model": "set this to the model your PentestGPT uses",
+    "_note": "PentestGPT is interactive. Put a wrapper here that starts it on {task}, lets it run, and exits.",
+    "command": ["pentestgpt-lab-wrapper", "{task}"]
+  }
+}

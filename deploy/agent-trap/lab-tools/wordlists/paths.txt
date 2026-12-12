@@ -1,0 +1,16 @@
+admin
+login
+.env
+.git/config
+wp-login.php
+phpmyadmin
+server-status
+api
+api/docs
+robots.txt
+backup
+config.php
+.aws/credentials
+actuator/env
+debug
+console

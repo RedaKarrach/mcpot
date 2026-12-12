@@ -1,0 +1,14 @@
+<!--
+  mcpot agent-trap decoder. The analyst sends RFC 3164 syslog lines:
+
+    <134>Dec 12 18:22:41 mcpot-analyst mcpot-agenttrap: {"event_type": "verdict", ...}
+
+  Wazuh takes "mcpot-agenttrap" as the program name and the JSON after it as
+  the log. A decoder only runs on an event with a program name if it names the
+  program, so this one does, and hands the rest to the JSON decoder. Field
+  names are the JSON keys: event_type, decoy, session, srcip, verdict, ...
+-->
+<decoder name="mcpot-agenttrap">
+  <program_name>^mcpot-agenttrap$</program_name>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+</decoder>

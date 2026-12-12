@@ -12,7 +12,7 @@ WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY mcpot ./mcpot
 COPY rules ./rules
-RUN python -m venv /opt/mcpot && /opt/mcpot/bin/pip install .
+RUN python -m venv /opt/mcpot && /opt/mcpot/bin/pip install ".[agent-trap]"
 
 FROM python:${PYTHON_VERSION}-slim
 ENV PATH=/opt/mcpot/bin:$PATH \

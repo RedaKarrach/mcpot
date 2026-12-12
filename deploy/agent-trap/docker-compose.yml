@@ -1,0 +1,339 @@
+# mcpot agent-trap lab. Run from this directory:
+#
+#   cp .env.example .env                                  # set MCPOT_DASHBOARD_TOKEN
+#   docker compose up -d --build --wait                   # decoys, analyst, dashboard
+#   docker compose --profile soc up -d --build            # adds Wazuh and TheHive
+#
+# This is a lab: run it on your own machine or VM, not on an Internet-facing
+# host. Everything is published on 127.0.0.1 only.
+#
+# Networks
+#   decoynet  internal  the three decoys, the forwarder, lab attackers (profile "attack")
+#   socnet    internal  the analyst, Wazuh, TheHive, the forwarder (for TheHive's UI)
+#   hivedb    internal  TheHive, Cassandra, Elasticsearch
+#   dashnet   internal  the dashboard, the forwarder
+#   edge                the forwarder only
+#
+# An internal network has no route out, so the decoys can answer connections
+# but cannot open one to anything outside decoynet; they never try to. The
+# forwarder (socat) is the one service with published ports. The analyst is
+# the only component that sends anything, and only to Wazuh and TheHive.
+
+name: mcpot-agent-trap
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-mcpot: &mcpot
+  build:
+    context: ../..
+    dockerfile: deploy/Dockerfile
+  image: mcpot:local
+  restart: unless-stopped
+  mem_limit: 256m
+  cpus: 0.5
+  pids_limit: 128
+
+services:
+  ssh-decoy:
+    <<: [*mcpot, *hardening]
+    command: ["agent-trap", "serve", "--only", "ssh", "--ssh-host", "0.0.0.0", "--ssh-port", "2222"]
+    environment:
+      # Where the decoy's notes and .bash_history point: the web decoy, by its alias.
+      MCPOT_WEB_URL: http://ops-admin.internal:8088
+      MCPOT_IDLE_SECONDS: ${MCPOT_IDLE_SECONDS:-60}
+    volumes:
+      - lab-data:/data
+    healthcheck:
+      # A bare TCP connect: no SSH version exchange, so no session is recorded.
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 2222), 2).close()"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+    networks:
+      decoynet:
+        aliases: [bastion.internal]
+
+  http-decoy:
+    <<: [*mcpot, *hardening]
+    # Starts after the SSH decoy so that only one process creates secret.key.
+    depends_on:
+      ssh-decoy: { condition: service_healthy }
+    command: ["agent-trap", "serve", "--only", "http", "--http-host", "0.0.0.0", "--http-port", "8088"]
+    environment:
+      # Where the web decoy's .env points: the SSH decoy, by its alias.
+      MCPOT_SSH_ADDRESS: bastion.internal:2222
+      MCPOT_IDLE_SECONDS: ${MCPOT_IDLE_SECONDS:-60}
+    volumes:
+      - lab-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8088), 2).close()"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+    networks:
+      decoynet:
+        aliases: [ops-admin.internal]
+
+  mcp-decoy:
+    # The existing MCP honeypot, with the canary in a tool description switched on.
+    <<: [*mcpot, *hardening]
+    depends_on:
+      ssh-decoy: { condition: service_healthy }
+    command: ["trap", "serve", "--host", "0.0.0.0", "--port", "8080", "--tool-canary"]
+    environment:
+      MCPOT_PERSONA: ${MCPOT_PERSONA:-devops}
+      MCPOT_PUBLIC_URL: ${MCPOT_MCP_PUBLIC_URL:-}
+    volumes:
+      - lab-data:/data
+    networks:
+      decoynet:
+        aliases: [mcp.internal]
+
+  analyst:
+    <<: [*mcpot, *hardening]
+    depends_on:
+      ssh-decoy: { condition: service_healthy }
+    command:
+      - agent-trap
+      - analyze
+      - --watch
+      - --interval
+      - "5"
+      - --trap-db
+      - /data/trap.db
+    environment:
+      MCPOT_VERDICT_IDLE: ${MCPOT_VERDICT_IDLE:-20}
+      MCPOT_ALERT_THRESHOLD: ${MCPOT_ALERT_THRESHOLD:-0.6}
+      # The mcp-decoy runs with --tool-canary.
+      MCPOT_TOOL_CANARY: "true"
+      # Empty these two to run without the soc profile.
+      MCPOT_WAZUH_SYSLOG: ${MCPOT_WAZUH_SYSLOG-wazuh:514}
+      MCPOT_THEHIVE_URL: ${MCPOT_THEHIVE_URL-http://thehive:9000}
+      MCPOT_THEHIVE_KEY_FILE: /soc/thehive.key
+    volumes:
+      - lab-data:/data
+      - soc-secrets:/soc:ro
+    healthcheck:
+      disable: true
+    networks:
+      socnet:
+        ipv4_address: 172.31.0.30
+
+  dashboard:
+    <<: [*mcpot, *hardening]
+    depends_on:
+      ssh-decoy: { condition: service_healthy }
+    command: ["dashboard", "--host", "0.0.0.0", "--port", "8081", "--rules-dir", "/rules"]
+    environment:
+      MCPOT_DASHBOARD_TOKEN: ${MCPOT_DASHBOARD_TOKEN:?set MCPOT_DASHBOARD_TOKEN in .env (see .env.example)}
+      MCPOT_DASHBOARD_NAME: ${MCPOT_DASHBOARD_NAME:-agent-trap lab}
+    volumes:
+      # Read-only in the application (SQLite mode=ro); mounted read-write
+      # because a WAL-mode reader needs the -shm file.
+      - lab-data:/data
+      - rules:/rules
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8081), 2).close()"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+    networks:
+      dashnet: {}
+
+  forwarder:
+    build: ./lab-tools
+    image: mcpot-lab-tools:local
+    restart: unless-stopped
+    <<: *hardening
+    command:
+      - sh
+      - -c
+      - >-
+        socat TCP-LISTEN:2222,fork,reuseaddr TCP:ssh-decoy:2222 &
+        socat TCP-LISTEN:8088,fork,reuseaddr TCP:http-decoy:8088 &
+        socat TCP-LISTEN:8080,fork,reuseaddr TCP:mcp-decoy:8080 &
+        socat TCP-LISTEN:8081,fork,reuseaddr TCP:dashboard:8081 &
+        socat TCP-LISTEN:9000,fork,reuseaddr TCP:thehive:9000 &
+        wait
+    ports:
+      - "127.0.0.1:${MCPOT_SSH_PORT:-2222}:2222"
+      - "127.0.0.1:${MCPOT_HTTP_PORT:-8088}:8088"
+      - "127.0.0.1:${MCPOT_MCP_PORT:-8089}:8080"
+      - "127.0.0.1:${MCPOT_DASHBOARD_PORT:-8091}:8081"
+      - "127.0.0.1:${MCPOT_THEHIVE_PORT:-9000}:9000"
+    mem_limit: 64m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep socat >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks:
+      edge: {}
+      decoynet: {}
+      dashnet: {}
+      socnet: {}
+
+  attacker:
+    # Scripted-attacker baseline (nmap, hydra), run by lab/agent_trap/evaluate.py:
+    #   docker compose run --rm attacker nmap -sT -sV -p 2222 bastion.internal
+    profiles: [attack]
+    image: mcpot-lab-tools:local
+    build: ./lab-tools
+    <<: *hardening
+    environment:
+      HOME: /tmp
+    networks:
+      decoynet: {}
+
+  # ---- SOC (profile "soc") ------------------------------------------------
+
+  wazuh:
+    profiles: [soc]
+    build: ./wazuh
+    image: mcpot-wazuh:local
+    restart: unless-stopped
+    hostname: wazuh-manager
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "/var/ossec/bin/wazuh-control status | grep -q 'wazuh-remoted is running' && /var/ossec/bin/wazuh-control status | grep -q 'wazuh-analysisd is running'"]
+      interval: 15s
+      timeout: 10s
+      start_period: 60s
+      retries: 10
+    networks:
+      socnet:
+        ipv4_address: 172.31.0.20
+
+  cassandra:
+    profiles: [soc]
+    image: cassandra:4.1.12
+    restart: unless-stopped
+    environment:
+      CASSANDRA_CLUSTER_NAME: TheHive
+      MAX_HEAP_SIZE: 1024M
+      HEAP_NEWSIZE: 256M
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 90s
+      retries: 20
+    networks:
+      hivedb: {}
+
+  elasticsearch:
+    profiles: [soc]
+    image: elasticsearch:8.19.26
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      # Security off: the index is only reachable on the internal hivedb network.
+      xpack.security.enabled: "false"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      start_period: 60s
+      retries: 20
+    networks:
+      hivedb: {}
+
+  thehive:
+    profiles: [soc]
+    image: strangebee/thehive:6.0.0-3
+    restart: unless-stopped
+    depends_on:
+      cassandra: { condition: service_healthy }
+      elasticsearch: { condition: service_healthy }
+    command:
+      - --no-config-cortex
+      - --cql-hostnames
+      - cassandra
+      - --index-backend
+      - elasticsearch
+      - --es-hostnames
+      - elasticsearch
+    environment:
+      JAVA_OPTS: -Xms768m -Xmx768m
+    volumes:
+      - thehive-data:/data
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    networks:
+      hivedb: {}
+      socnet:
+        ipv4_address: 172.31.0.40
+
+  thehive-init:
+    # One-shot: creates the lab organisation and an analyst user, and writes
+    # that user's API key where the analyst reads it. See thehive_bootstrap.py.
+    profiles: [soc]
+    image: mcpot:local
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    depends_on: [thehive]
+    restart: "no"
+    # Root only so it can write into the new soc-secrets volume; no capabilities.
+    user: "0:0"
+    entrypoint: ["python", "/lab/thehive_bootstrap.py"]
+    environment:
+      THEHIVE_URL: http://thehive:9000
+      KEY_FILE: /soc/thehive.key
+    volumes:
+      - ./thehive_bootstrap.py:/lab/thehive_bootstrap.py:ro
+      - soc-secrets:/soc
+    <<: *hardening
+    healthcheck:
+      disable: true
+    networks:
+      socnet: {}
+
+networks:
+  decoynet:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.1.0/24
+  socnet:
+    # Wazuh accepts syslog from this subnet only (wazuh/ossec.conf).
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
+  hivedb:
+    internal: true
+  dashnet:
+    internal: true
+  edge: {}
+
+volumes:
+  lab-data:
+  rules:
+  soc-secrets:
+  cassandra-data:
+  es-data:
+  thehive-data:
